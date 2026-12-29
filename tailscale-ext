@@ -1,0 +1,102 @@
+#!/bin/sh
+#
+# Tailscale extension for XigmaNAS. Everything which has to survive a reboot stays
+# in the folder of this script, /usr/local is rebuilt by "start" (embedded systems).
+#
+# tailscale-ext install | start | stop | boot | up | down | logout | update | remove
+
+DIR=$(cd "$(dirname "$(realpath "$0")")" && pwd)
+ROOT=${TS_ROOT:-}
+DIST=${DIR}/dist
+STATE=${DIR}/state
+WWW=${ROOT}/usr/local/www
+BIN=${ROOT}/usr/local/bin
+RUN=${ROOT}/var/run
+LOG=${ROOT}/var/log/tailscaled.log
+SOCK=${RUN}/tailscale/tailscaled.sock
+PIDFILE=${RUN}/tailscale-ext.pid
+
+die() { echo "tailscale-ext: $*" >&2; exit 1; }
+
+fetch_package() {
+	mkdir -p "${STATE}" "${DIR}/download" || die "cannot write in ${DIR}"
+	chmod 700 "${STATE}"
+	rm -rf "${DIR}/download"/*
+	env ASSUME_ALWAYS_YES=yes pkg fetch -y -o "${DIR}/download" tailscale || die "the package could not be downloaded"
+	pkgfile=$(find "${DIR}/download" -name 'tailscale-*.pkg' | head -1)
+	[ -n "${pkgfile}" ] || die "no package found"
+	rm -rf "${DIST}.new"
+	mkdir -p "${DIST}.new"
+	tar -xf "${pkgfile}" -C "${DIST}.new" 2>/dev/null
+	[ -x "${DIST}.new/usr/local/bin/tailscaled" ] || die "the package has no tailscaled"
+	rm -rf "${DIST}" "${DIR}/download"
+	mv "${DIST}.new" "${DIST}"
+}
+
+link_files() {
+	mkdir -p "${WWW}/ext/tailscale" "${BIN}"
+	ln -sf "${DIR}/gui/tailscale_ext.php" "${WWW}/tailscale_ext.php"
+	ln -sf "${DIR}/gui/ext/tailscale/menu.inc" "${WWW}/ext/tailscale/menu.inc"
+	ln -sf "${DIST}/usr/local/bin/tailscale" "${BIN}/tailscale"
+	ln -sf "${DIST}/usr/local/bin/tailscaled" "${BIN}/tailscaled"
+}
+
+unlink_files() {
+	rm -f "${WWW}/tailscale_ext.php" "${WWW}/ext/tailscale/menu.inc" "${BIN}/tailscale" "${BIN}/tailscaled"
+	rmdir "${WWW}/ext/tailscale" 2>/dev/null
+}
+
+is_running() { [ -f "${PIDFILE}" ] && pgrep -F "${PIDFILE}" >/dev/null 2>&1; }
+
+start_daemon() {
+	is_running && return 0
+	[ -x "${DIST}/usr/local/bin/tailscaled" ] || die "not installed, run: tailscale-ext install"
+	mkdir -p "${RUN}/tailscale" "${STATE}"
+	daemon -f -P "${PIDFILE}" -r -o "${LOG}" "${DIST}/usr/local/bin/tailscaled" \
+		--state="${STATE}/tailscaled.state" --statedir="${STATE}" --socket="${SOCK}" || die "tailscaled did not start"
+}
+
+stop_daemon() {
+	is_running || return 0
+	pkill -F "${PIDFILE}"
+	for _i in 1 2 3 4 5 6 7 8 9 10; do is_running || break; sleep 1; done
+	rm -f "${PIDFILE}"
+}
+
+# tailscale up waits until the sign-in is done, the page shows the address meanwhile
+connect() {
+	start_daemon
+	pkill -f "tailscale --socket=${SOCK} up" 2>/dev/null
+	daemon -f "${DIST}/usr/local/bin/tailscale" --socket="${SOCK}" up --accept-dns=false
+}
+
+cli() { "${DIST}/usr/local/bin/tailscale" --socket="${SOCK}" "$@"; }
+
+case "$1" in
+	install)
+		fetch_package
+		link_files
+		rm -f "${STATE}/stopped"
+		start_daemon
+		env TS_ACTION=add TS_COMMAND="${DIR}/tailscale-ext boot" php-cgi -q "${DIR}/postinit.php" || die "the start task could not be saved"
+		echo "Tailscale is installed. Open Extensions > Tailscale in the WebGUI."
+		if grep -q "<disableextensionmenu" /conf/config.xml; then
+			echo "The Extensions menu is hidden: enable it in System > Advanced."
+		fi
+		;;
+	boot) link_files; [ -f "${STATE}/stopped" ] || start_daemon ;;
+	start) rm -f "${STATE}/stopped"; start_daemon ;;
+	stop) touch "${STATE}/stopped"; stop_daemon ;;
+	up) rm -f "${STATE}/stopped"; connect ;;
+	down) cli down ;;
+	logout) cli logout ;;
+	update) fetch_package; stop_daemon; link_files; [ -f "${STATE}/stopped" ] || start_daemon ;;
+	remove)
+		stop_daemon
+		env TS_ACTION=remove TS_COMMAND="${DIR}/tailscale-ext boot" php-cgi -q "${DIR}/postinit.php"
+		unlink_files
+		rm -rf "${DIST}"
+		echo "Removed. The sign-in is kept in ${STATE}, delete the folder to forget it."
+		;;
+	*) die "usage: tailscale-ext install|start|stop|boot|up|down|logout|update|remove" ;;
+esac
