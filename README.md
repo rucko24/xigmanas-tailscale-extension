@@ -11,16 +11,25 @@ First version, tried on XigmaNAS 15.2.
 ## Install
 
 1. Open a shell on the NAS as root, for example over SSH.
-2. Run this command, with your pool instead of `tank`:
+2. Look up the name of your pool or disk, it is what is mounted under `/mnt`:
 
    ```sh
-   mkdir -p /mnt/tank/extensions/tailscale && cd /mnt/tank/extensions/tailscale && fetch -qo - https://github.com/rucko24/xigmanas-tailscale/archive/refs/heads/main.tar.gz | tar -xzf - --strip-components 1 && ./tailscale-ext install
+   zpool list
    ```
 
-3. In the WebGUI, show the Extensions menu if you do not see it, in System > Advanced.
-4. Open Extensions > Tailscale and press **Connect**.
-5. Open the sign-in address which appears and add the NAS to your network.
-6. Reload the page: it shows the addresses of the NAS and your other devices.
+3. Run this command, writing your name instead of `MYPOOL` in the three places:
+
+   ```sh
+   df /mnt/MYPOOL | grep -q ' /mnt/MYPOOL$' && mkdir -p /mnt/MYPOOL/extensions/tailscale && cd /mnt/MYPOOL/extensions/tailscale && fetch -qo - https://github.com/rucko24/xigmanas-tailscale/archive/refs/heads/main.tar.gz | tar -xzf - --strip-components 1 && ./tailscale-ext install || echo "Not installed: check that /mnt/MYPOOL is a pool, and the errors above."
+   ```
+
+   Nothing is installed if `/mnt/MYPOOL` is not a mounted pool or disk: a plain folder there would
+   be lost after a reboot.
+
+4. In the WebGUI, show the Extensions menu if you do not see it, in System > Advanced.
+5. Open Extensions > Tailscale and press **Connect**.
+6. Open the sign-in address which appears and add the NAS to your network.
+7. Reload the page: it shows the addresses of the NAS and your other devices.
 
 The extension starts by itself after a reboot.
 
