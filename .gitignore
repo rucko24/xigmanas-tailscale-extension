@@ -3,3 +3,4 @@ state/
 log/
 tests/vendor/
 *.pkg
+tests/.phpunit.cache/
