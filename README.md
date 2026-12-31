@@ -5,7 +5,7 @@
 
 # Tailscale extension for XigmaNAS
 
-Version 1.2.0, tried on XigmaNAS 15.2.
+Version 1.3.0, tried on XigmaNAS 15.2.
 
 ## What is it?
 
@@ -24,6 +24,7 @@ This extension installs Tailscale on XigmaNAS and gives it a page in the WebGUI.
 | **Admin console** | The [web page of Tailscale](https://login.tailscale.com/admin/machines) with your devices. Some things have to be approved there. |
 | **Subnet routes** | Lets your other devices reach your **home network** through the NAS: the WebGUI, a printer, the router. |
 | **Exit node** | Lets your other devices **browse the internet** through your home connection, for example from a public Wi-Fi. |
+| **Taildrop** | The way Tailscale sends a file from one of your devices to another. |
 | **Key expiry** | The day the NAS has to sign in again. Until it does, you cannot reach it through Tailscale. |
 
 Subnet routes and exit node are optional: without them you still reach the NAS itself, for example
@@ -41,6 +42,15 @@ with SSH or shared folders on its `100.x.y.z` address.
 | **Connect** | Joins the NAS to your tailnet. The first time it shows the address to sign in. |
 | **Disconnect** | Leaves the tailnet for a while, the NAS stays signed in. |
 | **Log out** | Forgets your account: you have to sign in again. |
+
+The other options of the page:
+
+| Option | What it does |
+|---|---|
+| **Name** | How the NAS appears in your tailnet. |
+| **WebGUI with HTTPS** | Opens the WebGUI from your other devices with a valid certificate. |
+| **Receive files** | The folder where the files sent to the NAS with Taildrop are stored. |
+| **Ping** (in Devices) | Tells whether a device answers, and whether the way to it is direct or through a relay of Tailscale. |
 
 Careful: if you reach the NAS through Tailscale, **Disconnect**, **Log out** and **Stop service**
 cut your own connection.
@@ -110,6 +120,24 @@ in the admin console (**Edit route settings**) and choose the NAS as exit node o
 
 Tailscale asks each device to sign in again after some months. The page shows the day, in red when
 less than 14 days are left. For a NAS it is usual to choose **Disable key expiry** in the admin console.
+
+## WebGUI with HTTPS
+
+1. In the [DNS page of the admin console](https://login.tailscale.com/admin/dns) enable **HTTPS
+   Certificates**.
+2. In the page of the extension press **Turn on** and open the `https://....ts.net` address it shows.
+
+Only your tailnet reaches that address, but the name of the NAS and of your tailnet are written in
+the public list of certificates: choose a name you do not mind showing.
+
+## Receive files with Taildrop
+
+1. Make a folder on a disk or dataset, for example `/mnt/pool/incoming`.
+2. Write it in **Receive files** and press **Save folder**.
+3. From another device send a file to the NAS: on a phone with the share menu and Tailscale, on
+   Linux with `sudo tailscale file cp photo.jpg nas:`.
+
+A file with the name of one which is there gets a number, nothing is overwritten.
 
 ## Update and remove
 
