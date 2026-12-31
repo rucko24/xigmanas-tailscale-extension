@@ -239,7 +239,8 @@ $(function() {
 			update();
 		}
 	},5000);
-	$('#refresh_state').on('click',function(event) {
+	// on the document: one of the buttons is in a cell which is written again
+	$(document).on('click','.ts-refresh',function(event) {
 		event.preventDefault();
 		$('#refreshed').css('color','').text('...');
 		update();

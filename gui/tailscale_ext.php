@@ -233,22 +233,22 @@ include 'fbegin.inc';
 				<br>How the NAS appears in your network: letters, digits and hyphens. Empty uses the name of the system.
 			</td></tr>
 			<tr><td class="celltag">WebGUI with HTTPS</td><td class="celldata" data-live="https">
-<?php if($serving):?>
-				<a href="https://<?=$h($status['dns']);?>" target="_blank" rel="noopener noreferrer">https://<?=$h($status['dns']);?></a>
-				<button type="submit" class="formbtn" name="action" value="serve_off" style="margin-left: 0.6em;">Turn off</button>
-<?php	if($status['state'] === 'Running' && !$status['https']):?>
-				<br><b style="color: #c00000;">HTTPS Certificates are now off in your Tailscale account: new connections to this address fail until you enable them again. A browser which was already connected may go on for a while.</b>
-<?php	endif;?>
-<?php else:?>
-<?php	if($status['state'] === 'Running' && !$status['https']):?>
+<?php $no_certificates = $status['state'] === 'Running' && !$status['https'];?>
+<?php if($no_certificates):?>
 				<b style="color: #c00000;">Not available: HTTPS Certificates are off in your Tailscale account.</b>
-				Enable them in the <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener noreferrer">DNS page of the admin console</a> and load this page again.
+				Enable them in the <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener noreferrer">DNS page of the admin console</a><?=$serving ? ', or press Turn off.' : '.';?>
 				<br>
-<?php	else:?>
+<?php elseif($serving):?>
+				<a href="https://<?=$h($status['dns']);?>" target="_blank" rel="noopener noreferrer">https://<?=$h($status['dns']);?></a>
+<?php else:?>
 				Off
-<?php	endif;?>
+<?php endif;?>
+<?php if($serving):?>
+				<button type="submit" class="formbtn" name="action" value="serve_off" style="margin-left: 0.6em;">Turn off</button>
+<?php else:?>
 				<button type="submit" class="formbtn" name="action" value="serve_on" style="margin-left: 0.6em;"<?=$status['https'] && $serve_target !== null ? '' : ' disabled';?>>Turn on</button>
 <?php endif;?>
+				<button type="submit" class="formbtn ts-refresh">Refresh</button>
 				<br>Opens the WebGUI from your other devices with a valid certificate, without a subnet router. Only your network reaches it. The first time, the certificate takes about a minute.
 				<br>The name of the NAS and of your network are written in the public list of certificates.
 			</td></tr>
@@ -305,7 +305,7 @@ include 'fbegin.inc';
 		<button type="submit" class="formbtn" name="action" value="<?=$action;?>"><?=$labels[$action];?></button>
 <?php endforeach;?>
 		</span>
-		<button type="submit" class="formbtn" id="refresh_state">Refresh</button>
+		<button type="submit" class="formbtn ts-refresh">Refresh</button>
 		<span id="refreshed" aria-live="polite" style="margin-left: 0.6em;"></span>
 	</div>
 </div>
