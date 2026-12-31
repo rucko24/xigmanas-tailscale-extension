@@ -20,7 +20,7 @@ First version, tried on XigmaNAS 15.2.
 3. Run this command, writing your name instead of `MYPOOL` in the three places:
 
    ```sh
-   df /mnt/MYPOOL | grep -q ' /mnt/MYPOOL$' && mkdir -p /mnt/MYPOOL/extensions/tailscale && cd /mnt/MYPOOL/extensions/tailscale && fetch -qo - https://github.com/rucko24/xigmanas-tailscale/archive/refs/heads/main.tar.gz | tar -xzf - --strip-components 1 && ./tailscale-ext install || echo "Not installed: check that /mnt/MYPOOL is a pool, and the errors above."
+   df /mnt/MYPOOL | grep -q ' /mnt/MYPOOL$' && mkdir -p /mnt/MYPOOL/extensions/tailscale && cd /mnt/MYPOOL/extensions/tailscale && fetch -qo - https://github.com/rucko24/xigmanas-tailscale-extension/archive/refs/heads/main.tar.gz | tar -xzf - --strip-components 1 && ./tailscale-ext install || echo "Not installed: check that /mnt/MYPOOL is a pool, and the errors above."
    ```
 
    Nothing is installed if `/mnt/MYPOOL` is not a mounted pool or disk: a plain folder there would

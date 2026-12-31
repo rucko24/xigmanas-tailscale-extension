@@ -1,0 +1,37 @@
+# Checks of every push and pull request.
+name: ci
+on:
+  push:
+    branches: ['**']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - name: Syntax of PHP and of the script
+        run: |
+          git ls-files '*.php' '*.inc' | while read -r file; do php -l "$file" > /dev/null; done
+          sh -n tailscale-ext
+      - name: Tests
+        working-directory: tests
+        run: |
+          composer install --no-interaction --no-progress
+          ./vendor/bin/pest --test-directory=. -c phpunit.xml
+  # tailscaled of the FreeBSD package started and stopped by the extension, in a virtual machine
+  freebsd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/freebsd-vm@v1
+        with:
+          release: '15.2'
+          usesh: true
+          copyback: false
+          run: sh tests/freebsd.sh
