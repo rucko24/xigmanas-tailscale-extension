@@ -347,6 +347,7 @@ include 'fbegin.inc';
 			<tr><td class="celltag">Tailscale</td><td class="celldata" id="ts_package_version">-</td></tr>
 			<tr><td class="celltag">Folder</td><td class="celldata"><?=$h($folder);?></td></tr>
 			<tr><td class="celltag">Service Active</td><td class="celldata"><?=$daemon ? 'Yes' : 'No';?></td></tr>
+			<tr><td class="celltag"></td><td class="celldata"><button type="submit" class="formbtn" data-ts-action="refresh">Refresh</button></td></tr>
 			<?php html_separator();?>
 		</tbody>
 	</table>
@@ -377,7 +378,6 @@ include 'fbegin.inc';
 	<div id="submit">
 		<button type="submit" class="formbtn" data-ts-action="upgrade">Update</button>
 		<button type="submit" class="formbtn" data-ts-action="package">Update Tailscale</button>
-		<button type="submit" class="formbtn" data-ts-action="refresh">Refresh</button>
 		<button type="submit" class="formbtn" data-ts-action="uninstall">Uninstall</button>
 	</div>
 </div>
