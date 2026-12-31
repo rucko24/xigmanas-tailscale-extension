@@ -1,4 +1,4 @@
-/* Information and Log scroll on their own, the tabs stay where they are */
+/* Settings, Information and Log scroll on their own: the tabs and the buttons stay where they are */
 .ts-box {
 	box-sizing: border-box;
 	/* the script of the page sets the exact height */

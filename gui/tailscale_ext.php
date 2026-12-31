@@ -190,6 +190,7 @@ include 'fbegin.inc';
 <form action="tailscale_ext.php" method="post" name="iform" id="iform" class="pagecontent"><div class="area_data_top"></div><div id="area_data_frame">
 
 <div data-ts-tab="settings">
+<div class="ts-box">
 <?php
 	if(!empty($input_errors)):
 		print_input_errors($input_errors);
@@ -300,6 +301,7 @@ include 'fbegin.inc';
 <?php endforeach;?>
 		</tbody>
 	</table>
+</div>
 	<div id="submit">
 		<span data-live="actions">
 <?php foreach(tailscale_actions($daemon,$status['state']) as $action):?>
