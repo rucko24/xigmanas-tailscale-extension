@@ -163,7 +163,8 @@ $(function() {
 	});
 
 	// whether a device answers, and whether the way to it is direct
-	$('[data-ping]').on('click',function(event) {
+	// on the document: Refresh writes the list of devices again
+	$(document).on('click','[data-ping]',function(event) {
 		event.preventDefault();
 		var button = $(this).prop('disabled',true), answer = button.next('span').css('color','').text('...');
 		var data = new FormData(document.getElementById('iform'));
@@ -177,6 +178,35 @@ $(function() {
 			answer.css('color',reply.ok ? '#2e7d32' : '#c62828').text(reply.text);
 		}).catch(function() {
 			answer.css('color','#c62828').text('no answer from the server, load the page again');
+		}).then(function() {
+			button.prop('disabled',false);
+		});
+	});
+
+	// how things are now, without loading the page again: what is being typed stays
+	$('#refresh_state').on('click',function(event) {
+		event.preventDefault();
+		var button = $(this).prop('disabled',true), note = $('#refreshed').css('color','').text('...');
+		fetch('tailscale_ext.php',{ credentials: 'same-origin',cache: 'no-store' }).then(function(response) {
+			return response.text();
+		}).then(function(text) {
+			var page = new DOMParser().parseFromString(text,'text/html');
+			if(!page.querySelector('[data-live]')) {
+				// another page came, the session ended for example
+				window.location.reload();
+				return;
+			}
+			$('[data-live]').each(function() {
+				var fresh = page.querySelector('[data-live="' + $(this).attr('data-live') + '"]');
+				this.innerHTML = fresh.innerHTML;
+				this.hidden = fresh.hidden;
+			});
+			$('#hostname,#taildrop,#browse_taildrop,#save_name,#save_taildrop,#routes,#save_routes').each(function() {
+				this.disabled = page.getElementById(this.id).disabled;
+			});
+			note.text(texts.updated.replace('%s',new Date().toLocaleTimeString()));
+		}).catch(function() {
+			note.css('color','#c62828').text(texts.silent);
 		}).then(function() {
 			button.prop('disabled',false);
 		});

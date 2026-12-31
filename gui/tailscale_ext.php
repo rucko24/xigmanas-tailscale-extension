@@ -167,6 +167,7 @@ $texts = [
 	'subnets' => '%s subnets',
 	'iconOk' => $g_img['ena'],
 	'iconError' => 'images/fm_img/smallicons/cross-script.png',
+	'updated' => 'Updated at %s',
 	'checking' => 'Checking...',
 	'unknown' => '%s, could not ask GitHub for the newest one',
 	'current' => '%s, up to date',
@@ -197,25 +198,27 @@ include 'fbegin.inc';
 		<colgroup><col class="area_data_settings_col_tag"><col class="area_data_settings_col_data"></colgroup>
 		<thead><?php html_titleline2('Tailscale',2);?></thead>
 		<tbody>
-			<tr><td class="celltag">Service</td><td class="celldata"><?=$daemon ? 'Running' : 'Stopped';?></td></tr>
-			<tr><td class="celltag">Connection</td><td class="celldata"><?=$h($daemon ? $status['state'] : '-');?></td></tr>
+			<tr><td class="celltag">Service</td><td class="celldata" data-live="service"><?=$daemon ? 'Running' : 'Stopped';?></td></tr>
+			<tr><td class="celltag">Connection</td><td class="celldata" data-live="connection"><?=$h($daemon ? $status['state'] : '-');?></td></tr>
+			<tr id="ts_signin" data-live="signin"<?=$status['auth_url'] === '' ? ' hidden="hidden"' : '';?>><td class="celltag">Sign in</td><td class="celldata">
 <?php if($status['auth_url'] !== ''):?>
-			<tr><td class="celltag">Sign in</td><td class="celldata">
 				<a href="<?=$h($status['auth_url']);?>" target="_blank" rel="noopener noreferrer"><?=$h($status['auth_url']);?></a>
 				<br>Open this address to add the NAS to your network, then reload the page.
-			</td></tr>
 <?php endif;?>
-			<tr><td class="celltag">This NAS</td><td class="celldata"><?=$h(trim($status['name'] . ' ' . implode(' ',$status['ips'])));?></td></tr>
-<?php if($status['state'] === 'Running'):?>
-			<tr><td class="celltag">Key expiry</td><td class="celldata">
+			</td></tr>
+			<tr><td class="celltag">This NAS</td><td class="celldata" data-live="nas"><?=$h(trim($status['name'] . ' ' . implode(' ',$status['ips'])));?></td></tr>
+			<tr><td class="celltag">Key expiry</td><td class="celldata" data-live="expiry">
+<?php if($status['state'] !== 'Running'):?>
+				-
+<?php else:?>
 <?php	if($expiry === null):?>
 				The key does not expire.
 <?php	else:?>
 				<span<?=$expiry['soon'] ? ' style="color: #c00000; font-weight: bold;"' : '';?>><?=$expiry['expired'] ? 'Expired on ' . $h($expiry['date']) : $h($expiry['date']) . ', in ' . $expiry['days'] . ' days';?></span>
 				<br>After that day the NAS leaves your network until you sign in again. To keep it, choose <b>Disable key expiry</b> for it in the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a>.
 <?php	endif;?>
-			</td></tr>
 <?php endif;?>
+			</td></tr>
 			<?php html_separator();?>
 		</tbody>
 	</table>
@@ -224,14 +227,17 @@ include 'fbegin.inc';
 		<thead><?php html_titleline2('This NAS in your network',2);?></thead>
 		<tbody>
 			<tr><td class="celltag">Name</td><td class="celldata">
-				<input type="text" class="formfld" name="hostname" size="32" data-button="save_name" value="<?=$h($name_saved);?>" placeholder="<?=$h($status['name']);?>"<?=$daemon ? '' : ' disabled';?>>
+				<input type="text" class="formfld" name="hostname" id="hostname" size="32" data-button="save_name" value="<?=$h($name_saved);?>" placeholder="<?=$h($status['name']);?>"<?=$daemon ? '' : ' disabled';?>>
 				<button type="submit" class="formbtn" name="action" value="name" id="save_name"<?=$daemon ? '' : ' disabled';?>>Save name</button>
 				<br>How the NAS appears in your network: letters, digits and hyphens. Empty uses the name of the system.
 			</td></tr>
-			<tr><td class="celltag">WebGUI with HTTPS</td><td class="celldata">
+			<tr><td class="celltag">WebGUI with HTTPS</td><td class="celldata" data-live="https">
 <?php if($serving):?>
 				<a href="https://<?=$h($status['dns']);?>" target="_blank" rel="noopener noreferrer">https://<?=$h($status['dns']);?></a>
 				<button type="submit" class="formbtn" name="action" value="serve_off" style="margin-left: 0.6em;">Turn off</button>
+<?php	if($status['state'] === 'Running' && !$status['https']):?>
+				<br><b style="color: #c00000;">HTTPS Certificates are now off in your Tailscale account: this address stops working when its certificate expires.</b>
+<?php	endif;?>
 <?php else:?>
 <?php	if($status['state'] === 'Running' && !$status['https']):?>
 				<b style="color: #c00000;">Not available: HTTPS Certificates are off in your Tailscale account.</b>
@@ -258,7 +264,7 @@ include 'fbegin.inc';
 		<colgroup><col class="area_data_settings_col_tag"><col class="area_data_settings_col_data"></colgroup>
 		<thead><?php html_titleline2('Share the connection of the NAS',2);?></thead>
 		<tbody>
-			<tr><td class="celltag">Exit node</td><td class="celldata">
+			<tr><td class="celltag">Exit node</td><td class="celldata" data-live="exit">
 				<?=!$exit_offered ? 'Not offered' : ($status['exit_node'] ? 'Offered and approved' : ($status['state'] === 'Running' ? 'Offered, waiting for approval' : 'Offered'));?>
 				<button type="submit" class="formbtn" name="action" value="<?=$exit_offered ? 'exit_off' : 'exit_on';?>" style="margin-left: 0.6em;"<?=$daemon ? '' : ' disabled';?>><?=$exit_offered ? 'Stop offering' : 'Offer as exit node';?></button>
 				<br>Your other devices can reach the internet through the connection of the NAS. Approve it in the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a> (Edit route settings), then choose this NAS as exit node on the device.
@@ -268,9 +274,11 @@ include 'fbegin.inc';
 				<button type="submit" class="formbtn" name="action" value="routes" id="save_routes"<?=$daemon ? '' : ' disabled';?>>Save routes</button>
 				<br>Networks behind the NAS which your other devices may reach, separated by commas. <?=$lan_network === null ? 'With' : 'Your LAN is <b>' . $h($lan_network) . '</b>: with';?> the LAN you also reach the WebGUI, at its usual address. Empty offers none.
 				<br>Each one has to be approved in the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a> of Tailscale (Edit route settings).
+<span data-live="routes">
 <?php foreach($saved_routes as $route):?>
 				<br><code><?=$h($route);?></code> <?=in_array($route,$status['approved'],true) ? 'approved' : ($status['state'] === 'Running' ? 'waiting for approval' : 'saved');?>
 <?php endforeach;?>
+				</span>
 			</td></tr>
 			<?php html_separator();?>
 		</tbody>
@@ -280,7 +288,7 @@ include 'fbegin.inc';
 <?php html_titleline2('Devices',5);?>
 			<tr><th class="lhell">Name</th><th class="lhell">Addresses</th><th class="lhell">System</th><th class="lhell">Online</th><th class="lhebl">Connection</th></tr>
 		</thead>
-		<tbody>
+		<tbody data-live="devices">
 <?php foreach($status['peers'] as $peer):?>
 			<tr><td class="lcell"><?=$h($peer['name']);?></td><td class="lcell"><?=$h(implode(', ',$peer['ips']));?></td><td class="lcell"><?=$h($peer['os']);?></td><td class="lcell"><?=$peer['online'] ? 'yes' : 'no';?></td><td class="lcebl">
 <?php	if($peer['online'] && $status['state'] === 'Running' && isset($peer['ips'][0])):?>
@@ -291,9 +299,13 @@ include 'fbegin.inc';
 		</tbody>
 	</table>
 	<div id="submit">
+		<span data-live="actions">
 <?php foreach(tailscale_actions($daemon,$status['state']) as $action):?>
 		<button type="submit" class="formbtn" name="action" value="<?=$action;?>"><?=$labels[$action];?></button>
 <?php endforeach;?>
+		</span>
+		<button type="submit" class="formbtn" id="refresh_state">Refresh</button>
+		<span id="refreshed" aria-live="polite" style="margin-left: 0.6em;"></span>
 	</div>
 </div>
 
