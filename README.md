@@ -5,7 +5,7 @@
 
 # Tailscale extension for XigmaNAS
 
-Version 1.3.1, tried on XigmaNAS 15.2.
+Version 1.3.2, tried on XigmaNAS 15.2.
 
 ## What is it?
 

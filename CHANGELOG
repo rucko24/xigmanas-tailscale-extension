@@ -1,3 +1,4 @@
+1.3.2......Update says why a download fails and takes the source archive of GitHub when the package cannot be downloaded. The new pages show at once after it, by rucko24.
 1.3.1.....Maintenance tells the version of Tailscale and whether there is a newer one, by rucko24.
 1.3.0.....Name of the NAS, ping to a device, WebGUI with HTTPS and Taildrop, by rucko24.
 1.2.0.....Exit node and the expiry of the key in the page, by rucko24.
