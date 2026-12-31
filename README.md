@@ -5,7 +5,7 @@
 
 # Tailscale extension for XigmaNAS
 
-Version 1.3.0, tried on XigmaNAS 15.2.
+Version 1.3.1, tried on XigmaNAS 15.2.
 
 ## What is it?
 
@@ -61,8 +61,9 @@ of the program, to find out why something fails.
 
 ![Information tab](docs/information.png)
 
-**Maintenance**: **Update** gets the newest version of this extension, **Update Tailscale** the
-newest Tailscale program, **Refresh** asks again whether there is a newer version and **Uninstall**
+**Maintenance** shows the version of the extension and of Tailscale, in red when there is a newer one.
+**Update** gets the newest version of this extension, **Update Tailscale** the
+newest Tailscale program, **Refresh** asks again whether there are newer versions and **Uninstall**
 removes it.
 
 ![Maintenance tab: updates and uninstall](docs/maintenance.png)

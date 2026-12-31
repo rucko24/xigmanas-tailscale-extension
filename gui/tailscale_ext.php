@@ -57,6 +57,10 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['maintenance'])):
 			$part = explode(' ',(string)exec($run('version')));
 			$reply = ['used' => $part[0] ?: '-','offered' => $part[1] ?? '-'];
 			break;
+		case 'package_version':
+			$part = explode(' ',(string)exec($run('package-version')));
+			$reply = ['used' => $part[0] ?: '-','offered' => $part[1] ?? '-'];
+			break;
 		case 'status':
 			$reply = ['state' => trim((string)@file_get_contents($upgrade . '/state')),'log' => (string)@file_get_contents($upgrade . '/log')];
 			break;
@@ -173,6 +177,8 @@ $texts = [
 	'unknown' => '%s, could not ask GitHub for the newest one',
 	'current' => '%s, up to date',
 	'newer' => '%s, version %s is available: use Update',
+	'noPackage' => '%s, could not ask for the newest package',
+	'newerPackage' => '%s, version %s is available: use Update Tailscale',
 	'starting' => 'Starting...',
 	'silent' => 'No answer from the server, load the page again.',
 	'confirm' => 'Uninstall Tailscale?',
@@ -333,6 +339,7 @@ include 'fbegin.inc';
 		<thead><?php html_titleline2('Tailscale extension',2);?></thead>
 		<tbody>
 			<tr><td class="celltag">Version</td><td class="celldata" id="ts_version"><?=$h($version);?></td></tr>
+			<tr><td class="celltag">Tailscale</td><td class="celldata" id="ts_package_version">-</td></tr>
 			<tr><td class="celltag">Folder</td><td class="celldata"><?=$h($folder);?></td></tr>
 			<tr><td class="celltag">Service Active</td><td class="celldata"><?=$daemon ? 'Yes' : 'No';?></td></tr>
 			<?php html_separator();?>

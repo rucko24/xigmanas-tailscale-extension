@@ -11,6 +11,7 @@ $(window).on('load',async function() {
 		seen.tab_at_start = visible();
 		seen.hint_of_the_saved_route = text('#routes_hint');
 		seen.version = text('#ts_version');
+		seen.package_version = text('#ts_package_version');
 		seen.enabled_link = $('[data-live="https"] a').attr('href') || '';
 
 		$('#routes').val('192.168.1.57/24').trigger('input');
