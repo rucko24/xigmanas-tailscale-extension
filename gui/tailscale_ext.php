@@ -236,7 +236,7 @@ include 'fbegin.inc';
 				<a href="https://<?=$h($status['dns']);?>" target="_blank" rel="noopener noreferrer">https://<?=$h($status['dns']);?></a>
 				<button type="submit" class="formbtn" name="action" value="serve_off" style="margin-left: 0.6em;">Turn off</button>
 <?php	if($status['state'] === 'Running' && !$status['https']):?>
-				<br><b style="color: #c00000;">HTTPS Certificates are now off in your Tailscale account: this address stops working when its certificate expires.</b>
+				<br><b style="color: #c00000;">HTTPS Certificates are now off in your Tailscale account: this address does not work until you enable them again.</b>
 <?php	endif;?>
 <?php else:?>
 <?php	if($status['state'] === 'Running' && !$status['https']):?>
