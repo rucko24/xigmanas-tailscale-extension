@@ -233,13 +233,16 @@ include 'fbegin.inc';
 				<a href="https://<?=$h($status['dns']);?>" target="_blank" rel="noopener noreferrer">https://<?=$h($status['dns']);?></a>
 				<button type="submit" class="formbtn" name="action" value="serve_off" style="margin-left: 0.6em;">Turn off</button>
 <?php else:?>
+<?php	if($status['state'] === 'Running' && !$status['https']):?>
+				<b style="color: #c00000;">Not available: HTTPS Certificates are off in your Tailscale account.</b>
+				Enable them in the <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener noreferrer">DNS page of the admin console</a> and load this page again.
+				<br>
+<?php	else:?>
 				Off
+<?php	endif;?>
 				<button type="submit" class="formbtn" name="action" value="serve_on" style="margin-left: 0.6em;"<?=$status['https'] && $serve_target !== null ? '' : ' disabled';?>>Turn on</button>
 <?php endif;?>
-				<br>Opens the WebGUI from your other devices with a valid certificate, without a subnet router. Only your network reaches it.
-<?php if($status['state'] === 'Running' && !$status['https']):?>
-				<br><b>First enable HTTPS Certificates</b> in the <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener noreferrer">DNS page of the admin console</a>.
-<?php endif;?>
+				<br>Opens the WebGUI from your other devices with a valid certificate, without a subnet router. Only your network reaches it. The first time, the certificate takes about a minute.
 				<br>The name of the NAS and of your network are written in the public list of certificates.
 			</td></tr>
 			<tr><td class="celltag">Receive files</td><td class="celldata">

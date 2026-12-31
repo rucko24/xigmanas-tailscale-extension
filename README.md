@@ -125,7 +125,8 @@ less than 14 days are left. For a NAS it is usual to choose **Disable key expiry
 
 1. In the [DNS page of the admin console](https://login.tailscale.com/admin/dns) enable **HTTPS
    Certificates**.
-2. In the page of the extension press **Turn on** and open the `https://....ts.net` address it shows.
+2. In the page of the extension press **Turn on** and open the `https://....ts.net` address it shows. The first time, the
+   certificate takes about a minute.
 
 Only your tailnet reaches that address, but the name of the NAS and of your tailnet are written in
 the public list of certificates: choose a name you do not mind showing.
