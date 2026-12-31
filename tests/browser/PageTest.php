@@ -29,7 +29,7 @@ function falseExtension(string $folder) : void {
 	$second['Self']['HostName'] = 'renamed';
 	file_put_contents("$folder/second.json",json_encode($second));
 	file_put_contents("$folder/state/routes",'10.0.0.0/8');
-	file_put_contents("$folder/tailscale-ext","#!/bin/sh\n[ \"\$1\" = version ] && echo '1.0.0 1.0.0'\n");
+	file_put_contents("$folder/tailscale-ext","#!/bin/sh\ncase \"\$1\" in version) echo '1.0.0 1.0.0' ;; package-version) echo '1.2.3 1.4.0' ;; esac\n");
 	file_put_contents("$folder/dist/usr/local/bin/tailscale",<<<SH
 		#!/bin/sh
 		case "\$*" in
@@ -74,6 +74,7 @@ it('works in a browser',function () {
 		->and($seen['tab_at_start'])->toBe('settings')
 		->and($seen['hint_of_the_saved_route'])->toBe('IPv4')
 		->and($seen['version'])->toBe('1.0.0, up to date')
+		->and($seen['package_version'])->toBe('1.2.3, version 1.4.0 is available: use Update Tailscale')
 		->and($seen['enabled_link'])->toBe('https://nas.example.ts.net')
 		->and($seen['mistake_at_once'])->toBe('')
 		->and($seen['mistake_after_a_pause'])->toBe('192.168.1.57/24 is not a subnet, did you mean 192.168.1.0/24?')

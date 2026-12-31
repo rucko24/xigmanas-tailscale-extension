@@ -62,6 +62,9 @@ if ext routes 192.168.77.1/24 2> /dev/null; then fail "a wrong subnet is accepte
 ext routes "" || fail "no routes"
 if advertised | grep -q '192.168.77.0/24'; then fail "the subnet is still advertised"; fi
 
+# the Tailscale in use and the newest package, two words also when pkg cannot be asked
+[ "$( ext package-version | wc -w )" -eq 2 ] || fail "package version"
+
 # an exit node and a subnet router at once, one does not undo the other
 ext exit-node on || fail "exit node on"
 ext routes 192.168.77.0/24 || fail "routes with the exit node"

@@ -4,7 +4,7 @@
 # in the folder of this script, /usr/local is rebuilt by "start" (embedded systems).
 #
 # tailscale-ext install | start | stop | boot | up | down | logout | routes <list> |
-#               exit-node on|off | name <name> | serve on <url>|off | taildrop <folder>|off | update | version | upgrade | refresh | remove [--delete-folder]
+#               exit-node on|off | name <name> | serve on <url>|off | taildrop <folder>|off | update | version | package-version | upgrade | refresh | remove [--delete-folder]
 
 DIR=$(cd "$(dirname "$(realpath "$0")")" && pwd)
 ROOT=${TS_ROOT:-}
@@ -200,6 +200,20 @@ version() {
 	echo "${_used} ${_offered}"
 }
 
+# the Tailscale in use and the one "update" would install, "-" when it cannot be told
+package_version() {
+	_used=$("${DIST}/usr/local/bin/tailscale" version 2>/dev/null | head -n 1)
+	[ -n "${_used}" ] || _used="-"
+	# the number after "_" is a rebuild of the package, the program does not tell it
+	_offered=$(env ASSUME_ALWAYS_YES=yes timeout 60 pkg rquery %v tailscale 2>/dev/null | head -n 1 | cut -d _ -f 1 | cut -d , -f 1)
+	if [ -z "${_offered}" ]; then
+		_offered="-"
+	elif ! newer "${_used}" "${_offered}"; then
+		_offered="${_used}"
+	fi
+	echo "${_used} ${_offered}"
+}
+
 # download URL SIZE FILE: an interrupted download goes on where it stopped, also the next time.
 download() {
 	_try=0
@@ -332,7 +346,8 @@ case "$1" in
 	serve) set_serve "$2" "$3" ;;
 	taildrop) set_taildrop "$2" ;;
 	version) version ;;
+	package-version) package_version ;;
 	upgrade) upgrade ;;
 	refresh) link_files; settings add ;;
-	*) die "usage: tailscale-ext install|start|stop|boot|up|down|logout|routes|exit-node|name|serve|taildrop|update|version|upgrade|refresh|remove" ;;
+	*) die "usage: tailscale-ext install|start|stop|boot|up|down|logout|routes|exit-node|name|serve|taildrop|update|version|package-version|upgrade|refresh|remove" ;;
 esac

@@ -268,17 +268,24 @@ $(function() {
 		busy(false);
 		say(texts.silent);
 	};
-	var installed = $('#ts_version').text();
-	var version = function() {
-		var cell = $('#ts_version').text(texts.checking).css({ color: '', fontWeight: '' });
-		return ask('version').then(function(reply) {
+	// the version in use in a cell, red when there is a newer one
+	var tell = function(action,selector,unknown,newer) {
+		var cell = $(selector), before = cell.text();
+		cell.text(texts.checking).css({ color: '', fontWeight: '' });
+		return ask(action).then(function(reply) {
 			var old = reply.offered !== '-' && reply.offered !== reply.used;
-			var text = reply.offered === '-' ? texts.unknown : (old ? texts.newer : texts.current);
-			// red: there is a newer one
+			var text = reply.offered === '-' ? unknown : (old ? newer : texts.current);
 			cell.text(text.replace('%s',reply.used).replace('%s',reply.offered)).css({ color: old ? '#c00000' : '', fontWeight: old ? 'bold' : '' });
 		}).catch(function() {
-			cell.text(installed);
+			cell.text(before);
 		});
+	};
+	// the extension and the Tailscale program
+	var version = function() {
+		return Promise.all([
+			tell('version','#ts_version',texts.unknown,texts.newer),
+			tell('package_version','#ts_package_version',texts.noPackage,texts.newerPackage)
+		]);
 	};
 	var follow = function(misses) {
 		setTimeout(function() {
