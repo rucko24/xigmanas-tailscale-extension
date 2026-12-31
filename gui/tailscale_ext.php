@@ -62,6 +62,10 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['maintenance'])):
 			$reply = ['used' => $part[0] ?: '-','offered' => $part[1] ?? '-'];
 			break;
 		case 'status':
+//			the WebGUI keeps compiled pages for a minute: the new ones have to show at once
+			if(trim((string)@file_get_contents($upgrade . '/state')) === 'done' && function_exists('opcache_reset')):
+				opcache_reset();
+			endif;
 			$reply = ['state' => trim((string)@file_get_contents($upgrade . '/state')),'log' => (string)@file_get_contents($upgrade . '/log')];
 			break;
 	endswitch;
