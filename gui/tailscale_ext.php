@@ -216,6 +216,13 @@ include 'fbegin.inc';
 <?php	endif;?>
 			</td></tr>
 <?php endif;?>
+			<?php html_separator();?>
+		</tbody>
+	</table>
+	<table class="area_data_settings">
+		<colgroup><col class="area_data_settings_col_tag"><col class="area_data_settings_col_data"></colgroup>
+		<thead><?php html_titleline2('This NAS in your network',2);?></thead>
+		<tbody>
 			<tr><td class="celltag">Name</td><td class="celldata">
 				<input type="text" class="formfld" name="hostname" size="32" data-button="save_name" value="<?=$h($name_saved);?>" placeholder="<?=$h($status['name']);?>"<?=$daemon ? '' : ' disabled';?>>
 				<button type="submit" class="formbtn" name="action" value="name" id="save_name"<?=$daemon ? '' : ' disabled';?>>Save name</button>
@@ -236,10 +243,18 @@ include 'fbegin.inc';
 				<br>The name of the NAS and of your network are written in the public list of certificates.
 			</td></tr>
 			<tr><td class="celltag">Receive files</td><td class="celldata">
-				<input type="text" class="formfld" name="taildrop" size="50" data-button="save_taildrop" value="<?=$h($taildrop);?>" placeholder="/mnt/pool/incoming"<?=$daemon ? '' : ' disabled';?>>
+				<input type="text" class="formfld" name="taildrop" id="taildrop" size="50" data-button="save_taildrop" value="<?=$h($taildrop);?>" placeholder="/mnt/pool/incoming"<?=$daemon ? '' : ' disabled';?>>
+				<input type="button" class="formbtn" id="browse_taildrop" value="..." title="Choose a folder"<?=$daemon ? '' : ' disabled';?>>
 				<button type="submit" class="formbtn" name="action" value="taildrop" id="save_taildrop"<?=$daemon ? '' : ' disabled';?>>Save folder</button>
 				<br>Folder where the files you send to the NAS with Taildrop are stored. It has to exist, under /mnt. Empty turns it off.
 			</td></tr>
+			<?php html_separator();?>
+		</tbody>
+	</table>
+	<table class="area_data_settings">
+		<colgroup><col class="area_data_settings_col_tag"><col class="area_data_settings_col_data"></colgroup>
+		<thead><?php html_titleline2('Share the connection of the NAS',2);?></thead>
+		<tbody>
 			<tr><td class="celltag">Exit node</td><td class="celldata">
 				<?=!$exit_offered ? 'Not offered' : ($status['exit_node'] ? 'Offered and approved' : ($status['state'] === 'Running' ? 'Offered, waiting for approval' : 'Offered'));?>
 				<button type="submit" class="formbtn" name="action" value="<?=$exit_offered ? 'exit_off' : 'exit_on';?>" style="margin-left: 0.6em;"<?=$daemon ? '' : ' disabled';?>><?=$exit_offered ? 'Stop offering' : 'Offer as exit node';?></button>
@@ -254,6 +269,7 @@ include 'fbegin.inc';
 				<br><code><?=$h($route);?></code> <?=in_array($route,$status['approved'],true) ? 'approved' : ($status['state'] === 'Running' ? 'waiting for approval' : 'saved');?>
 <?php endforeach;?>
 			</td></tr>
+			<?php html_separator();?>
 		</tbody>
 	</table>
 	<table class="area_data_selection">

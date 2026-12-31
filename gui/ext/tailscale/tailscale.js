@@ -152,6 +152,16 @@ $(function() {
 		}
 	});
 
+	// the folder chooser of XigmaNAS, it writes what is chosen into window.ifield
+	$('#browse_taildrop').on('click',function() {
+		var field = document.getElementById('taildrop');
+		window.ifield = field;
+		var chooser = window.open('filechooser_popup.php?p=' + encodeURIComponent(field.value || '/mnt') + '&sd=/mnt','filechooser','scrollbars=yes,toolbar=no,menubar=no,statusbar=no,width=550,height=300');
+		if(chooser) {
+			chooser.ifield = field;
+		}
+	});
+
 	// whether a device answers, and whether the way to it is direct
 	$('[data-ping]').on('click',function(event) {
 		event.preventDefault();
