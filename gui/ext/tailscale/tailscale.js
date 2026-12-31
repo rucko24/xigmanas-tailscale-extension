@@ -80,7 +80,7 @@ $(function() {
 		.appendTo('body');
 	var box = function() { return $('.ts-box:visible'); };
 	var arrow = function() {
-		backToTop.toggleClass('visible',box().length > 0 && box().scrollTop() > 300);
+		backToTop.toggleClass('visible',box().length > 0 && box().scrollTop() > 40);
 	};
 	$('.ts-box').on('scroll',arrow);
 	backToTop.on('click',function() {
