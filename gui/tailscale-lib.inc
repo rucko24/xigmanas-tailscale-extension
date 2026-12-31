@@ -4,7 +4,7 @@
 function tailscale_status(string $json) : array {
 	$data = json_decode($json,true);
 	if(!is_array($data)):
-		return ['state' => 'Stopped','auth_url' => '','name' => '','ips' => [],'peers' => []];
+		return ['state' => 'Stopped','auth_url' => '','name' => '','ips' => [],'approved' => [],'peers' => []];
 	endif;
 	$peers = [];
 	foreach($data['Peer'] ?? [] as $peer):
@@ -23,6 +23,7 @@ function tailscale_status(string $json) : array {
 		'auth_url' => str_starts_with($url,'https://') ? $url : '',
 		'name' => (string)($data['Self']['HostName'] ?? ''),
 		'ips' => $data['Self']['TailscaleIPs'] ?? [],
+		'approved' => $data['Self']['PrimaryRoutes'] ?? [],
 		'peers' => $peers
 	];
 }
@@ -37,4 +38,33 @@ function tailscale_actions(bool $daemon,string $state) : array {
 		'Stopped' => ['up','logout','stop'],
 		default => ['up','stop']
 	};
+}
+
+// "192.168.1.5" and 24 give "192.168.1.0/24", works with IPv6 too; null when it is no address
+function tailscale_network(string $address,int $bits) : ?string {
+	$binary = @inet_pton($address);
+	if($binary === false || $bits < 0 || $bits > strlen($binary) * 8):
+		return null;
+	endif;
+	$mask = str_repeat("\xff",intdiv($bits,8));
+	if($bits % 8):
+		$mask .= chr((0xff << (8 - $bits % 8)) & 0xff);
+	endif;
+	return inet_ntop($binary & str_pad($mask,strlen($binary),"\0")) . '/' . $bits;
+}
+
+// the subnets of a text, separated by commas or blanks; null and the wrong one in $wrong otherwise.
+// Every address (0.0.0.0/0) is what an exit node offers, not a subnet
+function tailscale_routes(string $text,?string &$wrong = null) : ?array {
+	$routes = [];
+	foreach(preg_split('/[\s,]+/',trim($text),-1,PREG_SPLIT_NO_EMPTY) as $part):
+		$pieces = explode('/',$part);
+		$network = count($pieces) === 2 && ctype_digit($pieces[1]) && $pieces[1] > 0 ? tailscale_network($pieces[0],(int)$pieces[1]) : null;
+		if($network === null || inet_pton(explode('/',$network)[0]) !== inet_pton($pieces[0])):
+			$wrong = $part;
+			return null;
+		endif;
+		$routes[] = $network;
+	endforeach;
+	return array_values(array_unique($routes));
 }

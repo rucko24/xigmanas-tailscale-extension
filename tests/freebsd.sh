@@ -53,6 +53,15 @@ fi
 answers
 [ -L "${work}/usr/local/www/tailscale_ext.php" ] || fail "the page is not linked"
 
+# a subnet router, without an account: the daemon keeps what it is told
+advertised() { "${work}/ext/dist/usr/local/bin/tailscale" --socket="${work}/var/run/tailscale/tailscaled.sock" debug prefs; }
+ext routes 192.168.77.0/24 || fail "routes"
+advertised | grep -q '192.168.77.0/24' || fail "the subnet is not advertised"
+if ext routes 192.168.77.1/24 2> /dev/null; then fail "a wrong subnet is accepted"; fi
+[ "$(cat "${work}/ext/state/routes")" = "192.168.77.0/24" ] || fail "the subnet is not saved"
+ext routes "" || fail "no routes"
+if advertised | grep -q '192.168.77.0/24'; then fail "the subnet is still advertised"; fi
+
 ext stop || fail "stop"
 if running; then fail "tailscaled is still running"; fi
 ext boot || fail "boot"

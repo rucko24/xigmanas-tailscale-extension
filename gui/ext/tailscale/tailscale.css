@@ -1,0 +1,62 @@
+/* Information and Log scroll on their own, the tabs stay where they are */
+.ts-box {
+	box-sizing: border-box;
+	/* the script of the page sets the exact height */
+	height: var(--ts-box-height, calc(100vh - 155px));
+	min-height: 15rem;
+	margin: 0;
+	overflow: auto;
+}
+
+/* Back to top button, the one of the Bastille extension */
+
+#back-to-top {
+    display: none;
+    position: fixed;
+    /* left of the scroll bar of the box */
+    right: 64px;
+    /* above the XigmaNAS footer and, when it is open, its web terminal */
+    bottom: 44px;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 50%;
+    background: rgba(45, 55, 72, 0.88);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+    cursor: pointer;
+    z-index: 1000;
+    animation: back-to-top-in 0.2s ease-out;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* only while the web terminal is docked: it leaves its height behind when closed or floating */
+body.webterminal-open #back-to-top {
+	bottom: calc(var(--webterminal-height, 0px) + 44px);
+}
+
+#back-to-top:active {
+    transform: scale(0.92);
+}
+
+@keyframes back-to-top-in {
+    from { opacity: 0; transform: translateY(12px); }
+}
+
+#back-to-top.visible {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+#back-to-top .back-to-top-icon {
+	display: block;
+	width: 22px;
+	height: 22px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.4;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}

@@ -5,7 +5,13 @@
 
 # Tailscale extension for XigmaNAS
 
-Version 1.0.0, tried on XigmaNAS 15.2.
+Version 1.1.0, tried on XigmaNAS 15.2.
+
+![Settings tab: state, subnet routes and devices](docs/settings.png)
+
+![Information tab](docs/information.png)
+
+![Maintenance tab: updates and uninstall](docs/maintenance.png)
 
 ## Requirements
 
@@ -39,11 +45,25 @@ Version 1.0.0, tried on XigmaNAS 15.2.
 The extension starts by itself after a reboot.
 
 The WebGUI itself listens only on the LAN address, it does not answer on the Tailscale address.
+To reach it, use the NAS as a subnet router.
+
+## Subnet router
+
+1. In Extensions > Tailscale, write your LAN in **Subnet routes**, for example `192.168.1.0/24`, and
+   press **Save routes**.
+2. In the [admin console](https://login.tailscale.com/admin/machines) of Tailscale, open **Edit route
+   settings** of the NAS and approve it.
+3. From your other devices, use the usual addresses of the LAN. On Linux also run
+   `tailscale set --accept-routes`.
+
+The other devices of the LAN see these connections as coming from the NAS.
 
 ## Update and remove
 
-- Newer version of the extension: run the install command again.
-- Newer Tailscale package: `./tailscale-ext update`, in the folder of the extension.
+All three are buttons of the **Maintenance** tab. From a shell, in the folder of the extension:
+
+- Newer version of the extension: `./tailscale-ext upgrade`. From 1.0.0, run the install command again.
+- Newer Tailscale package: `./tailscale-ext update`.
 - Uninstall: `./tailscale-ext remove`. The sign-in is kept in the `state` folder.
 
 Tests: `cd tests && composer install && composer test`
