@@ -34,8 +34,8 @@ with SSH or shared folders on its `100.x.y.z` address.
 
 ![Settings tab: state, subnet routes and devices](docs/settings.png)
 
-**Settings** shows the state and the other devices of your tailnet, **Refresh** updates it without loading
-the page again. The other buttons:
+**Settings** shows the state and the other devices of your tailnet. It updates by itself every few
+seconds, and **Refresh** does it at once. The other buttons:
 
 | Button | What it does |
 |---|---|

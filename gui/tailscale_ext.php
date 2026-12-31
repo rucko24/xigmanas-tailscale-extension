@@ -160,6 +160,7 @@ $lan_network = $lan_if === '' ? null : tailscale_network((string)get_ipaddr($lan
 $exit_offered = is_file($folder . '/state/exit_node');
 $expiry = tailscale_expiry($status['expiry'],time());
 $version = trim((string)@file_get_contents($folder . '/version'));
+$live = isset($_GET['live']);
 $h = fn(string $text) : string => htmlspecialchars($text,ENT_QUOTES);
 $texts = [
 	'invalid' => '%s is not a valid subnet',
@@ -236,7 +237,7 @@ include 'fbegin.inc';
 				<a href="https://<?=$h($status['dns']);?>" target="_blank" rel="noopener noreferrer">https://<?=$h($status['dns']);?></a>
 				<button type="submit" class="formbtn" name="action" value="serve_off" style="margin-left: 0.6em;">Turn off</button>
 <?php	if($status['state'] === 'Running' && !$status['https']):?>
-				<br><b style="color: #c00000;">HTTPS Certificates are now off in your Tailscale account: this address does not work until you enable them again.</b>
+				<br><b style="color: #c00000;">HTTPS Certificates are now off in your Tailscale account: new connections to this address fail until you enable them again. A browser which was already connected may go on for a while.</b>
 <?php	endif;?>
 <?php else:?>
 <?php	if($status['state'] === 'Running' && !$status['https']):?>
@@ -312,14 +313,14 @@ include 'fbegin.inc';
 <div data-ts-tab="information" hidden="hidden">
 	<table class="area_data_settings">
 		<thead><?php html_titleline2('Information',1);?></thead>
-		<tbody><tr><td class="celldata"><pre class="ts-box" id="ts_information"><?=$h($information());?></pre></td></tr></tbody>
+		<tbody><tr><td class="celldata"><pre class="ts-box" id="ts_information"><?=$live ? '' : $h($information());?></pre></td></tr></tbody>
 	</table>
 </div>
 
 <div data-ts-tab="log" hidden="hidden">
 	<table class="area_data_settings">
 		<thead><?php html_titleline2('Messages of tailscaled',1);?></thead>
-		<tbody><tr><td class="celldata"><pre class="ts-box" id="ts_log"><?=$h(session::is_admin() ? $log() : '');?></pre></td></tr></tbody>
+		<tbody><tr><td class="celldata"><pre class="ts-box" id="ts_log"><?=!$live && session::is_admin() ? $h($log()) : '';?></pre></td></tr></tbody>
 	</table>
 </div>
 
