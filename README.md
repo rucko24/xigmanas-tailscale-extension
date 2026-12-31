@@ -5,7 +5,7 @@
 
 # Tailscale extension for XigmaNAS
 
-Version 1.1.0, tried on XigmaNAS 15.2.
+Version 1.2.0, tried on XigmaNAS 15.2.
 
 ![Settings tab: state, subnet routes and devices](docs/settings.png)
 
@@ -57,6 +57,16 @@ To reach it, use the NAS as a subnet router.
    `tailscale set --accept-routes`.
 
 The other devices of the LAN see these connections as coming from the NAS.
+
+## Exit node
+
+To browse from outside through the connection of the NAS: press **Offer as exit node**, approve it
+in the admin console (**Edit route settings**) and choose the NAS as exit node on your device.
+
+## Key expiry
+
+Tailscale asks each device to sign in again after some months. The page shows the day, in red when
+less than 14 days are left. For a NAS it is usual to choose **Disable key expiry** in the admin console.
 
 ## Update and remove
 

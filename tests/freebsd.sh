@@ -62,6 +62,18 @@ if ext routes 192.168.77.1/24 2> /dev/null; then fail "a wrong subnet is accepte
 ext routes "" || fail "no routes"
 if advertised | grep -q '192.168.77.0/24'; then fail "the subnet is still advertised"; fi
 
+# an exit node and a subnet router at once, one does not undo the other
+ext exit-node on || fail "exit node on"
+ext routes 192.168.77.0/24 || fail "routes with the exit node"
+advertised | grep -q '0.0.0.0/0' || fail "the exit node is not advertised"
+advertised | grep -q '192.168.77.0/24' || fail "the subnet is lost with the exit node"
+ext exit-node off || fail "exit node off"
+if advertised | grep -q '0.0.0.0/0'; then fail "the exit node is still advertised"; fi
+advertised | grep -q '192.168.77.0/24' || fail "the subnet is lost without the exit node"
+[ ! -e "${work}/ext/state/exit_node" ] || fail "the exit node is still saved"
+if ext exit-node maybe 2> /dev/null; then fail "a wrong word is accepted"; fi
+ext routes "" || fail "no routes again"
+
 ext stop || fail "stop"
 if running; then fail "tailscaled is still running"; fi
 ext boot || fail "boot"

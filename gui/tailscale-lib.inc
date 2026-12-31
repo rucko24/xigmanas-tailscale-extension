@@ -4,7 +4,7 @@
 function tailscale_status(string $json) : array {
 	$data = json_decode($json,true);
 	if(!is_array($data)):
-		return ['state' => 'Stopped','auth_url' => '','name' => '','ips' => [],'approved' => [],'peers' => []];
+		return ['state' => 'Stopped','auth_url' => '','name' => '','ips' => [],'approved' => [],'expiry' => '','exit_node' => false,'peers' => []];
 	endif;
 	$peers = [];
 	foreach($data['Peer'] ?? [] as $peer):
@@ -24,6 +24,10 @@ function tailscale_status(string $json) : array {
 		'name' => (string)($data['Self']['HostName'] ?? ''),
 		'ips' => $data['Self']['TailscaleIPs'] ?? [],
 		'approved' => $data['Self']['PrimaryRoutes'] ?? [],
+//		missing when the expiry of the key is disabled
+		'expiry' => (string)($data['Self']['KeyExpiry'] ?? ''),
+//		true once it is offered and approved
+		'exit_node' => (bool)($data['Self']['ExitNodeOption'] ?? false),
 		'peers' => $peers
 	];
 }
@@ -67,4 +71,14 @@ function tailscale_routes(string $text,?string &$wrong = null) : ?array {
 		$routes[] = $network;
 	endforeach;
 	return array_values(array_unique($routes));
+}
+
+// the day the key expires, the whole days left and whether that is near; null when there is no date
+function tailscale_expiry(string $expiry,int $now) : ?array {
+	$time = $expiry === '' ? false : strtotime($expiry);
+	if($time === false || $time <= 0):
+		return null;
+	endif;
+	$days = (int)floor(($time - $now) / 86400);
+	return ['date' => date('Y-m-d',$time),'days' => $days,'expired' => $time <= $now,'soon' => $days < 14];
 }

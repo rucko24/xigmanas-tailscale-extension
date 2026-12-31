@@ -3,8 +3,8 @@
 # Tailscale extension for XigmaNAS. Everything which has to survive a reboot stays
 # in the folder of this script, /usr/local is rebuilt by "start" (embedded systems).
 #
-# tailscale-ext install | start | stop | boot | up | down | logout | routes <list> | update |
-#               version | upgrade | refresh | remove [--delete-folder]
+# tailscale-ext install | start | stop | boot | up | down | logout | routes <list> |
+#               exit-node on|off | update | version | upgrade | refresh | remove [--delete-folder]
 
 DIR=$(cd "$(dirname "$(realpath "$0")")" && pwd)
 ROOT=${TS_ROOT:-}
@@ -17,6 +17,8 @@ LOG=${ROOT}/var/log/tailscaled.log
 SOCK=${RUN}/tailscale/tailscaled.sock
 PIDFILE=${RUN}/tailscale-ext.pid
 ROUTES=${STATE}/routes
+# there is this file while the NAS offers to be an exit node
+EXIT_NODE=${STATE}/exit_node
 API="https://api.github.com/repos/rucko24/xigmanas-tailscale-extension/releases/latest"
 UPGRADE=${RUN}/tailscale-ext-upgrade
 
@@ -74,8 +76,10 @@ stop_daemon() {
 connect() {
 	start_daemon
 	pkill -f "tailscale --socket=${SOCK} up" 2>/dev/null
+	_exit=false
+	[ -f "${EXIT_NODE}" ] && _exit=true
 	daemon -f "${DIST}/usr/local/bin/tailscale" --socket="${SOCK}" up --accept-dns=false \
-		--advertise-routes="$(cat "${ROUTES}" 2>/dev/null)"
+		--advertise-routes="$(cat "${ROUTES}" 2>/dev/null)" --advertise-exit-node=${_exit}
 }
 
 cli() { "${DIST}/usr/local/bin/tailscale" --socket="${SOCK}" "$@"; }
@@ -87,6 +91,18 @@ set_routes() {
 	is_running || die "the service is stopped"
 	cli set --advertise-routes="$1" || die "tailscale did not accept the subnets"
 	printf '%s' "$1" > "${ROUTES}"
+}
+
+# Offers the internet connection of the NAS to the other devices, or stops offering it
+set_exit_node() {
+	case "$1" in
+		on) _exit=true ;;
+		off) _exit=false ;;
+		*) die "usage: tailscale-ext exit-node on|off" ;;
+	esac
+	is_running || die "the service is stopped"
+	cli set --advertise-exit-node=${_exit} || die "tailscale did not accept the exit node"
+	if ${_exit}; then touch "${EXIT_NODE}"; else rm -f "${EXIT_NODE}"; fi
 }
 
 # the last release on GitHub: VERSION URL SIZE
@@ -246,8 +262,9 @@ case "$1" in
 		fi
 		;;
 	routes) set_routes "$2" ;;
+	exit-node) set_exit_node "$2" ;;
 	version) version ;;
 	upgrade) upgrade ;;
 	refresh) link_files; settings add ;;
-	*) die "usage: tailscale-ext install|start|stop|boot|up|down|logout|routes|update|version|upgrade|refresh|remove" ;;
+	*) die "usage: tailscale-ext install|start|stop|boot|up|down|logout|routes|exit-node|update|version|upgrade|refresh|remove" ;;
 esac

@@ -72,6 +72,13 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'):
 		sleep(3); // the sign-in address needs a moment
 		header('Location: tailscale_ext.php');
 		exit;
+	elseif(($action === 'exit_on' || $action === 'exit_off') && session::is_admin()):
+		exec($run('exit-node ' . ($action === 'exit_on' ? 'on' : 'off')) . ' 2>&1',$output,$retval);
+		if($retval === 0):
+			header('Location: tailscale_ext.php');
+			exit;
+		endif;
+		$input_errors[] = implode(' ',$output);
 	elseif($action === 'routes' && session::is_admin()):
 		$wanted_routes = (string)($_POST['routes'] ?? '');
 		$routes = tailscale_routes($wanted_routes,$wrong);
@@ -115,6 +122,8 @@ $saved_routes = $saved === '' ? [] : explode(',',$saved);
 // the address in use, the settings only say "dhcp" when it is given by the router
 $lan_if = (string)($config['interfaces']['lan']['if'] ?? '');
 $lan_network = $lan_if === '' ? null : tailscale_network((string)get_ipaddr($lan_if),(int)get_subnet_bits($lan_if));
+$exit_offered = is_file($folder . '/state/exit_node');
+$expiry = tailscale_expiry($status['expiry'],time());
 $version = trim((string)@file_get_contents($folder . '/version'));
 $h = fn(string $text) : string => htmlspecialchars($text,ENT_QUOTES);
 $texts = [
@@ -162,6 +171,21 @@ include 'fbegin.inc';
 			</td></tr>
 <?php endif;?>
 			<tr><td class="celltag">This NAS</td><td class="celldata"><?=$h(trim($status['name'] . ' ' . implode(' ',$status['ips'])));?></td></tr>
+<?php if($status['state'] === 'Running'):?>
+			<tr><td class="celltag">Key expiry</td><td class="celldata">
+<?php	if($expiry === null):?>
+				The key does not expire.
+<?php	else:?>
+				<span<?=$expiry['soon'] ? ' style="color: #c00000; font-weight: bold;"' : '';?>><?=$expiry['expired'] ? 'Expired on ' . $h($expiry['date']) : $h($expiry['date']) . ', in ' . $expiry['days'] . ' days';?></span>
+				<br>After that day the NAS leaves your network until you sign in again. To keep it, choose <b>Disable key expiry</b> for it in the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a>.
+<?php	endif;?>
+			</td></tr>
+<?php endif;?>
+			<tr><td class="celltag">Exit node</td><td class="celldata">
+				<?=!$exit_offered ? 'Not offered' : ($status['exit_node'] ? 'Offered and approved' : ($status['state'] === 'Running' ? 'Offered, waiting for approval' : 'Offered'));?>
+				<button type="submit" class="formbtn" name="action" value="<?=$exit_offered ? 'exit_off' : 'exit_on';?>" style="margin-left: 0.6em;"<?=$daemon ? '' : ' disabled';?>><?=$exit_offered ? 'Stop offering' : 'Offer as exit node';?></button>
+				<br>Your other devices can reach the internet through the connection of the NAS. Approve it in the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a> (Edit route settings), then choose this NAS as exit node on the device.
+			</td></tr>
 			<tr><td class="celltag">Subnet routes</td><td class="celldata">
 				<input type="text" class="formfld" name="routes" id="routes" size="50" value="<?=$h($wanted_routes ?? $saved);?>" placeholder="<?=$h($lan_network ?? '192.168.1.0/24');?>"<?=$daemon ? '' : ' disabled';?>>
 				<button type="submit" class="formbtn" name="action" value="routes" id="save_routes"<?=$daemon ? '' : ' disabled';?>>Save routes</button>
