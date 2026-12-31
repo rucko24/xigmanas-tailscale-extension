@@ -20,6 +20,7 @@ jobs:
         run: |
           git ls-files '*.php' '*.inc' | while read -r file; do php -l "$file" > /dev/null; done
           sh -n tailscale-ext
+          node --check gui/ext/tailscale/tailscale.js
       - name: version has its line in CHANGELOG
         run: |
           grep -q "^$(cat version | sed 's/\./\\./g')\.\." CHANGELOG || { echo "::error::CHANGELOG has no line for $(cat version)"; exit 1; }
