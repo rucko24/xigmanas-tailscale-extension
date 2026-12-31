@@ -4,7 +4,7 @@
 # in the folder of this script, /usr/local is rebuilt by "start" (embedded systems).
 #
 # tailscale-ext install | start | stop | boot | up | down | logout | routes <list> |
-#               exit-node on|off | update | version | upgrade | refresh | remove [--delete-folder]
+#               exit-node on|off | name <name> | serve on <url>|off | taildrop <folder>|off | update | version | upgrade | refresh | remove [--delete-folder]
 
 DIR=$(cd "$(dirname "$(realpath "$0")")" && pwd)
 ROOT=${TS_ROOT:-}
@@ -19,6 +19,10 @@ PIDFILE=${RUN}/tailscale-ext.pid
 ROUTES=${STATE}/routes
 # there is this file while the NAS offers to be an exit node
 EXIT_NODE=${STATE}/exit_node
+NAME=${STATE}/hostname
+# the folder where the files sent with Taildrop go, and the program which waits for them
+TAILDROP=${STATE}/taildrop
+DROPPID=${RUN}/tailscale-ext-drop.pid
 API="https://api.github.com/repos/rucko24/xigmanas-tailscale-extension/releases/latest"
 UPGRADE=${RUN}/tailscale-ext-upgrade
 
@@ -57,15 +61,34 @@ unlink_files() {
 
 is_running() { [ -f "${PIDFILE}" ] && pgrep -F "${PIDFILE}" >/dev/null 2>&1; }
 
+drop_running() { [ -f "${DROPPID}" ] && pgrep -F "${DROPPID}" >/dev/null 2>&1; }
+
+stop_drop() {
+	drop_running && pkill -F "${DROPPID}"
+	rm -f "${DROPPID}"
+}
+
+# daemon starts it again when it ends, for example while the NAS is signed out
+start_drop() {
+	[ -f "${TAILDROP}" ] || return 0
+	drop_running && return 0
+	_folder=$(cat "${TAILDROP}")
+	[ -d "${_folder}" ] || { logger -t tailscale "Taildrop: ${_folder} is missing"; return 0; }
+	daemon -f -P "${DROPPID}" -r -R 10 -o "${LOG}" "${DIST}/usr/local/bin/tailscale" --socket="${SOCK}" \
+		file get --loop --conflict=rename "${_folder}"
+}
+
 start_daemon() {
-	is_running && return 0
+	if is_running; then start_drop; return 0; fi
 	[ -x "${DIST}/usr/local/bin/tailscaled" ] || die "not installed, run: tailscale-ext install"
 	mkdir -p "${RUN}/tailscale" "${STATE}"
 	daemon -f -P "${PIDFILE}" -r -o "${LOG}" "${DIST}/usr/local/bin/tailscaled" \
 		--state="${STATE}/tailscaled.state" --statedir="${STATE}" --socket="${SOCK}" || die "tailscaled did not start"
+	start_drop
 }
 
 stop_daemon() {
+	stop_drop
 	is_running || return 0
 	pkill -F "${PIDFILE}"
 	for _i in 1 2 3 4 5 6 7 8 9 10; do is_running || break; sleep 1; done
@@ -79,7 +102,8 @@ connect() {
 	_exit=false
 	[ -f "${EXIT_NODE}" ] && _exit=true
 	daemon -f "${DIST}/usr/local/bin/tailscale" --socket="${SOCK}" up --accept-dns=false \
-		--advertise-routes="$(cat "${ROUTES}" 2>/dev/null)" --advertise-exit-node=${_exit}
+		--advertise-routes="$(cat "${ROUTES}" 2>/dev/null)" --advertise-exit-node=${_exit} \
+		--hostname="$(cat "${NAME}" 2>/dev/null)"
 }
 
 cli() { "${DIST}/usr/local/bin/tailscale" --socket="${SOCK}" "$@"; }
@@ -103,6 +127,47 @@ set_exit_node() {
 	is_running || die "the service is stopped"
 	cli set --advertise-exit-node=${_exit} || die "tailscale did not accept the exit node"
 	if ${_exit}; then touch "${EXIT_NODE}"; else rm -f "${EXIT_NODE}"; fi
+}
+
+# The name of the NAS in the tailnet, an empty one gives the name of the system back
+set_name() {
+	case "$1" in *[!A-Za-z0-9-]*|-*|*-) die "a name may only have letters, digits and hyphens" ;; esac
+	[ ${#1} -le 63 ] || die "the name is too long"
+	is_running || die "the service is stopped"
+	cli set --hostname="$1" || die "tailscale did not accept the name"
+	if [ -n "$1" ]; then printf '%s' "$1" > "${NAME}"; else rm -f "${NAME}"; fi
+}
+
+# HTTPS for the WebGUI, only inside the tailnet: "serve on <address of the WebGUI>" or "serve off"
+set_serve() {
+	is_running || die "the service is stopped"
+	case "$1 $2" in
+		"off ")
+			# tailscale refuses a reset while signed out, also when there is nothing to reset
+			cli serve status --json 2>/dev/null | grep -q '"Web"' || return 0
+			cli serve reset || die "tailscale did not stop serving" ;;
+		"on http://"*|"on https+insecure://"*)
+			# tailscale waits for ever when the tailnet has no HTTPS certificates
+			timeout 30 "${DIST}/usr/local/bin/tailscale" --socket="${SOCK}" serve --bg "$2" \
+				|| die "tailscale could not serve, are HTTPS certificates enabled in the admin console?" ;;
+		*) die "usage: tailscale-ext serve on <url>|off" ;;
+	esac
+}
+
+# The files sent with Taildrop go to this folder of a disk, "off" leaves them waiting in tailscale
+set_taildrop() {
+	if [ "$1" = off ]; then
+		stop_drop
+		rm -f "${TAILDROP}"
+		return 0
+	fi
+	_folder=$(realpath "$1" 2>/dev/null)
+	[ -n "${_folder}" ] && [ -d "${_folder}" ] || die "there is no folder $1"
+	case "${_folder}" in "$(realpath "${ROOT:-/}")"/mnt/?*|/mnt/?*) ;; *) die "choose a folder under /mnt" ;; esac
+	is_running || die "the service is stopped"
+	stop_drop
+	printf '%s' "${_folder}" > "${TAILDROP}"
+	start_drop
 }
 
 # the last release on GitHub: VERSION URL SIZE
@@ -263,8 +328,11 @@ case "$1" in
 		;;
 	routes) set_routes "$2" ;;
 	exit-node) set_exit_node "$2" ;;
+	name) set_name "$2" ;;
+	serve) set_serve "$2" "$3" ;;
+	taildrop) set_taildrop "$2" ;;
 	version) version ;;
 	upgrade) upgrade ;;
 	refresh) link_files; settings add ;;
-	*) die "usage: tailscale-ext install|start|stop|boot|up|down|logout|routes|exit-node|update|version|upgrade|refresh|remove" ;;
+	*) die "usage: tailscale-ext install|start|stop|boot|up|down|logout|routes|exit-node|name|serve|taildrop|update|version|upgrade|refresh|remove" ;;
 esac

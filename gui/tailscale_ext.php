@@ -65,33 +65,66 @@ if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['maintenance'])):
 	exit;
 endif;
 
+// how the WebGUI is reached on the LAN, for "tailscale serve"
+$lan_if = (string)($config['interfaces']['lan']['if'] ?? '');
+$lan_address = $lan_if === '' ? '' : (string)get_ipaddr($lan_if);
+$serve_target = tailscale_serve_target((string)($config['system']['webgui']['protocol'] ?? 'http'),$lan_address,(string)($config['system']['webgui']['port'] ?? ''));
+// runs a command of the script, the page is shown again when it worked
+$try = function(string $arguments) use ($run,&$input_errors) : void {
+	exec($run($arguments) . ' 2>&1',$output,$retval);
+	if($retval === 0):
+		header('Location: tailscale_ext.php');
+		exit;
+	endif;
+	$input_errors[] = implode(' ',$output);
+};
+
+// a ping to a device of the list, the answer goes into its row
+if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ping'])):
+	header('Content-Type: application/json');
+	header('Cache-Control: no-store');
+	$known = array_merge([],...array_column(tailscale_status((string)shell_exec(escapeshellarg($cli) . ' status --json 2>/dev/null'))['peers'],'ips'));
+	if(!session::is_admin() || !in_array($_POST['ping'],$known,true)):
+		http_response_code(403);
+		exit;
+	endif;
+	echo json_encode(tailscale_ping_result((string)shell_exec('/bin/timeout 20 ' . escapeshellarg($cli) . ' ping --c 5 --timeout 3s ' . escapeshellarg($_POST['ping']) . ' 2>&1')));
+	exit;
+endif;
+
 if($_SERVER['REQUEST_METHOD'] === 'POST'):
 	$action = $_POST['action'] ?? '';
+	$field = fn(string $name) : string => is_string($_POST[$name] ?? null) ? trim($_POST[$name]) : '';
 	if(isset($labels[$action])):
 		mwexec($run(escapeshellarg($action)));
 		sleep(3); // the sign-in address needs a moment
 		header('Location: tailscale_ext.php');
 		exit;
-	elseif(($action === 'exit_on' || $action === 'exit_off') && session::is_admin()):
-		exec($run('exit-node ' . ($action === 'exit_on' ? 'on' : 'off')) . ' 2>&1',$output,$retval);
-		if($retval === 0):
-			header('Location: tailscale_ext.php');
-			exit;
-		endif;
-		$input_errors[] = implode(' ',$output);
-	elseif($action === 'routes' && session::is_admin()):
-		$wanted_routes = (string)($_POST['routes'] ?? '');
+	elseif(!session::is_admin()):
+		$input_errors[] = 'Only the administrator can change this.';
+	elseif($action === 'exit_on' || $action === 'exit_off'):
+		$try('exit-node ' . ($action === 'exit_on' ? 'on' : 'off'));
+	elseif($action === 'routes'):
+		$wanted_routes = $field('routes');
 		$routes = tailscale_routes($wanted_routes,$wrong);
 		if($routes === null):
 			$input_errors[] = sprintf('"%s" is no subnet, write it as 192.168.1.0/24.',$wrong);
 		else:
-			exec($run('routes ' . escapeshellarg(implode(',',$routes))) . ' 2>&1',$output,$retval);
-			if($retval === 0):
-				header('Location: tailscale_ext.php');
-				exit;
-			endif;
-			$input_errors[] = implode(' ',$output);
+			$try('routes ' . escapeshellarg(implode(',',$routes)));
 		endif;
+	elseif($action === 'name'):
+		if(tailscale_name_ok($field('hostname'))):
+			$try('name ' . escapeshellarg($field('hostname')));
+		else:
+			$input_errors[] = 'A name may only have letters, digits and hyphens, up to 63.';
+		endif;
+	elseif($action === 'serve_on' && $serve_target !== null):
+		$try('serve on ' . escapeshellarg($serve_target));
+	elseif($action === 'serve_off'):
+		$try('serve off');
+	elseif($action === 'taildrop'):
+		$folder_wanted = $field('taildrop');
+		$try('taildrop ' . escapeshellarg($folder_wanted === '' ? 'off' : $folder_wanted));
 	endif;
 endif;
 
@@ -120,7 +153,9 @@ endif;
 $saved = trim((string)@file_get_contents($folder . '/state/routes'));
 $saved_routes = $saved === '' ? [] : explode(',',$saved);
 // the address in use, the settings only say "dhcp" when it is given by the router
-$lan_if = (string)($config['interfaces']['lan']['if'] ?? '');
+$name_saved = trim((string)@file_get_contents($folder . '/state/hostname'));
+$taildrop = trim((string)@file_get_contents($folder . '/state/taildrop'));
+$serving = $daemon && tailscale_serving((string)shell_exec(escapeshellarg($cli) . ' serve status --json 2>/dev/null'));
 $lan_network = $lan_if === '' ? null : tailscale_network((string)get_ipaddr($lan_if),(int)get_subnet_bits($lan_if));
 $exit_offered = is_file($folder . '/state/exit_node');
 $expiry = tailscale_expiry($status['expiry'],time());
@@ -181,13 +216,37 @@ include 'fbegin.inc';
 <?php	endif;?>
 			</td></tr>
 <?php endif;?>
+			<tr><td class="celltag">Name</td><td class="celldata">
+				<input type="text" class="formfld" name="hostname" size="32" data-button="save_name" value="<?=$h($name_saved);?>" placeholder="<?=$h($status['name']);?>"<?=$daemon ? '' : ' disabled';?>>
+				<button type="submit" class="formbtn" name="action" value="name" id="save_name"<?=$daemon ? '' : ' disabled';?>>Save name</button>
+				<br>How the NAS appears in your network: letters, digits and hyphens. Empty uses the name of the system.
+			</td></tr>
+			<tr><td class="celltag">WebGUI with HTTPS</td><td class="celldata">
+<?php if($serving):?>
+				<a href="https://<?=$h($status['dns']);?>" target="_blank" rel="noopener noreferrer">https://<?=$h($status['dns']);?></a>
+				<button type="submit" class="formbtn" name="action" value="serve_off" style="margin-left: 0.6em;">Turn off</button>
+<?php else:?>
+				Off
+				<button type="submit" class="formbtn" name="action" value="serve_on" style="margin-left: 0.6em;"<?=$status['https'] && $serve_target !== null ? '' : ' disabled';?>>Turn on</button>
+<?php endif;?>
+				<br>Opens the WebGUI from your other devices with a valid certificate, without a subnet router. Only your network reaches it.
+<?php if($status['state'] === 'Running' && !$status['https']):?>
+				<br><b>First enable HTTPS Certificates</b> in the <a href="https://login.tailscale.com/admin/dns" target="_blank" rel="noopener noreferrer">DNS page of the admin console</a>.
+<?php endif;?>
+				<br>The name of the NAS and of your network are written in the public list of certificates.
+			</td></tr>
+			<tr><td class="celltag">Receive files</td><td class="celldata">
+				<input type="text" class="formfld" name="taildrop" size="50" data-button="save_taildrop" value="<?=$h($taildrop);?>" placeholder="/mnt/pool/incoming"<?=$daemon ? '' : ' disabled';?>>
+				<button type="submit" class="formbtn" name="action" value="taildrop" id="save_taildrop"<?=$daemon ? '' : ' disabled';?>>Save folder</button>
+				<br>Folder where the files you send to the NAS with Taildrop are stored. It has to exist, under /mnt. Empty turns it off.
+			</td></tr>
 			<tr><td class="celltag">Exit node</td><td class="celldata">
 				<?=!$exit_offered ? 'Not offered' : ($status['exit_node'] ? 'Offered and approved' : ($status['state'] === 'Running' ? 'Offered, waiting for approval' : 'Offered'));?>
 				<button type="submit" class="formbtn" name="action" value="<?=$exit_offered ? 'exit_off' : 'exit_on';?>" style="margin-left: 0.6em;"<?=$daemon ? '' : ' disabled';?>><?=$exit_offered ? 'Stop offering' : 'Offer as exit node';?></button>
 				<br>Your other devices can reach the internet through the connection of the NAS. Approve it in the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a> (Edit route settings), then choose this NAS as exit node on the device.
 			</td></tr>
 			<tr><td class="celltag">Subnet routes</td><td class="celldata">
-				<input type="text" class="formfld" name="routes" id="routes" size="50" value="<?=$h($wanted_routes ?? $saved);?>" placeholder="<?=$h($lan_network ?? '192.168.1.0/24');?>"<?=$daemon ? '' : ' disabled';?>>
+				<input type="text" class="formfld" name="routes" id="routes" size="50" data-button="save_routes" value="<?=$h($wanted_routes ?? $saved);?>" placeholder="<?=$h($lan_network ?? '192.168.1.0/24');?>"<?=$daemon ? '' : ' disabled';?>>
 				<button type="submit" class="formbtn" name="action" value="routes" id="save_routes"<?=$daemon ? '' : ' disabled';?>>Save routes</button>
 				<br>Networks behind the NAS which your other devices may reach, separated by commas. <?=$lan_network === null ? 'With' : 'Your LAN is <b>' . $h($lan_network) . '</b>: with';?> the LAN you also reach the WebGUI, at its usual address. Empty offers none.
 				<br>Each one has to be approved in the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a> of Tailscale (Edit route settings).
@@ -199,12 +258,16 @@ include 'fbegin.inc';
 	</table>
 	<table class="area_data_selection">
 		<thead>
-<?php html_titleline2('Devices',4);?>
-			<tr><th class="lhell">Name</th><th class="lhell">Addresses</th><th class="lhell">System</th><th class="lhebl">Online</th></tr>
+<?php html_titleline2('Devices',5);?>
+			<tr><th class="lhell">Name</th><th class="lhell">Addresses</th><th class="lhell">System</th><th class="lhell">Online</th><th class="lhebl">Connection</th></tr>
 		</thead>
 		<tbody>
 <?php foreach($status['peers'] as $peer):?>
-			<tr><td class="lcell"><?=$h($peer['name']);?></td><td class="lcell"><?=$h(implode(', ',$peer['ips']));?></td><td class="lcell"><?=$h($peer['os']);?></td><td class="lcebl"><?=$peer['online'] ? 'yes' : 'no';?></td></tr>
+			<tr><td class="lcell"><?=$h($peer['name']);?></td><td class="lcell"><?=$h(implode(', ',$peer['ips']));?></td><td class="lcell"><?=$h($peer['os']);?></td><td class="lcell"><?=$peer['online'] ? 'yes' : 'no';?></td><td class="lcebl">
+<?php	if($peer['online'] && $status['state'] === 'Running' && isset($peer['ips'][0])):?>
+				<button type="submit" class="formbtn" data-ping="<?=$h($peer['ips'][0]);?>">Ping</button> <span></span>
+<?php	endif;?>
+			</td></tr>
 <?php endforeach;?>
 		</tbody>
 	</table>

@@ -4,7 +4,7 @@
 function tailscale_status(string $json) : array {
 	$data = json_decode($json,true);
 	if(!is_array($data)):
-		return ['state' => 'Stopped','auth_url' => '','name' => '','ips' => [],'approved' => [],'expiry' => '','exit_node' => false,'peers' => []];
+		return ['state' => 'Stopped','auth_url' => '','name' => '','ips' => [],'approved' => [],'expiry' => '','exit_node' => false,'dns' => '','https' => false,'peers' => []];
 	endif;
 	$peers = [];
 	foreach($data['Peer'] ?? [] as $peer):
@@ -28,6 +28,9 @@ function tailscale_status(string $json) : array {
 		'expiry' => (string)($data['Self']['KeyExpiry'] ?? ''),
 //		true once it is offered and approved
 		'exit_node' => (bool)($data['Self']['ExitNodeOption'] ?? false),
+		'dns' => rtrim((string)($data['Self']['DNSName'] ?? ''),'.'),
+//		the tailnet hands out certificates
+		'https' => !empty($data['CertDomains']),
 		'peers' => $peers
 	];
 }
@@ -81,4 +84,34 @@ function tailscale_expiry(string $expiry,int $now) : ?array {
 	endif;
 	$days = (int)floor(($time - $now) / 86400);
 	return ['date' => date('Y-m-d',$time),'days' => $days,'expired' => $time <= $now,'soon' => $days < 14];
+}
+
+// a name of the NAS in the tailnet, empty is the name of the system
+function tailscale_name_ok(string $name) : bool {
+	return preg_match('/\A([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)?\z/',$name) === 1;
+}
+
+// where "tailscale serve" finds the WebGUI, its certificate is its own and is not checked
+function tailscale_serve_target(string $protocol,string $address,string $port) : ?string {
+	if(filter_var($address,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4) === false):
+		return null;
+	endif;
+	$secure = $protocol === 'https';
+	$number = (int)$port > 0 ? (int)$port : ($secure ? 443 : 80);
+	return ($secure ? 'https+insecure' : 'http') . '://' . $address . ':' . $number;
+}
+
+// "tailscale serve status --json" has a web server
+function tailscale_serving(string $json) : bool {
+	$data = json_decode($json,true);
+	return is_array($data) && !empty($data['Web']);
+}
+
+// the last answer of "tailscale ping": direct or through a relay of Tailscale, and the time
+function tailscale_ping_result(string $output) : array {
+	if(!preg_match_all('/^pong from .* via (?:DERP\((\w+)\)|\S+) in (\S+)/m',$output,$matches,PREG_SET_ORDER)):
+		return ['ok' => false,'text' => 'no answer'];
+	endif;
+	[,$relay,$time] = end($matches);
+	return ['ok' => true,'text' => ($relay === '' ? 'direct' : 'through relay ' . $relay) . ', ' . $time];
 }

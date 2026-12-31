@@ -74,6 +74,35 @@ advertised | grep -q '192.168.77.0/24' || fail "the subnet is lost without the e
 if ext exit-node maybe 2> /dev/null; then fail "a wrong word is accepted"; fi
 ext routes "" || fail "no routes again"
 
+# the name in the tailnet
+ext name test-nas || fail "name"
+advertised | grep -q '"Hostname": "test-nas"' || fail "the name is not used"
+if ext name "bad name" 2> /dev/null; then fail "a wrong name is accepted"; fi
+ext name "" || fail "name of the system"
+[ ! -e "${work}/ext/state/hostname" ] || fail "the name is still saved"
+
+# only the address of a web server is served
+if ext serve on tcp://127.0.0.1:22 2> /dev/null; then fail "serve takes anything"; fi
+ext serve off || fail "serve off"
+
+# Taildrop: a program waits for files while the service runs
+receiving() { pgrep -f "file get --loop" > /dev/null; }
+mkdir -p "${work}/mnt/drop"
+if ext taildrop "${work}/ext" 2> /dev/null; then fail "a folder outside /mnt is accepted"; fi
+if ext taildrop "${work}/mnt/missing" 2> /dev/null; then fail "a missing folder is accepted"; fi
+ext taildrop "${work}/mnt/drop" || fail "taildrop"
+sleep 1
+receiving || fail "nothing waits for files"
+ext stop || fail "stop with taildrop"
+sleep 1
+if receiving; then fail "still waiting for files after stop"; fi
+ext start || fail "start with taildrop"
+sleep 1
+receiving || fail "start does not wait for files again"
+ext taildrop off || fail "taildrop off"
+sleep 1
+if receiving; then fail "still waiting for files after off"; fi
+
 ext stop || fail "stop"
 if running; then fail "tailscaled is still running"; fi
 ext boot || fail "boot"

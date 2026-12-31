@@ -144,12 +144,32 @@ $(function() {
 		}).catch(function() {});
 	},5000);
 
-	// Enter in the field saves the routes, it does not press the first button of the form
-	$('#routes').on('keydown',function(event) {
+	// Enter in a field saves it, it does not press the first button of the form
+	$('input[data-button]').on('keydown',function(event) {
 		if(event.key === 'Enter') {
 			event.preventDefault();
-			$('#save_routes').trigger('click');
+			$('#' + $(this).attr('data-button')).trigger('click');
 		}
+	});
+
+	// whether a device answers, and whether the way to it is direct
+	$('[data-ping]').on('click',function(event) {
+		event.preventDefault();
+		var button = $(this).prop('disabled',true), answer = button.next('span').css('color','').text('...');
+		var data = new FormData(document.getElementById('iform'));
+		data.set('ping',button.attr('data-ping'));
+		fetch('tailscale_ext.php',{ method: 'POST',body: data,credentials: 'same-origin' }).then(function(response) {
+			if(!response.ok) {
+				throw new Error(response.status);
+			}
+			return response.json();
+		}).then(function(reply) {
+			answer.css('color',reply.ok ? '#2e7d32' : '#c62828').text(reply.text);
+		}).catch(function() {
+			answer.css('color','#c62828').text('no answer from the server, load the page again');
+		}).then(function() {
+			button.prop('disabled',false);
+		});
 	});
 
 	var progress = $('#ts_progress');
