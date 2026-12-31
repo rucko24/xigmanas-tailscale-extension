@@ -7,9 +7,52 @@
 
 Version 1.2.0, tried on XigmaNAS 15.2.
 
+## What is it?
+
+[Tailscale](https://tailscale.com) puts your devices (NAS, laptop, phone) in a private network of
+your own, wherever they are. You can reach your NAS from outside home **without opening ports in
+your router**. Only the devices signed in to your account can get in.
+
+This extension installs Tailscale on XigmaNAS and gives it a page in the WebGUI.
+
+### The words you will see
+
+| Word | What it means |
+|---|---|
+| **Tailnet** | Your private network: all the devices of your Tailscale account. |
+| **Address `100.x.y.z`** | The address of a device inside the tailnet. It does not change and works from anywhere. |
+| **Admin console** | The [web page of Tailscale](https://login.tailscale.com/admin/machines) with your devices. Some things have to be approved there. |
+| **Subnet routes** | Lets your other devices reach your **home network** through the NAS: the WebGUI, a printer, the router. |
+| **Exit node** | Lets your other devices **browse the internet** through your home connection, for example from a public Wi-Fi. |
+| **Key expiry** | The day the NAS has to sign in again. Until it does, you cannot reach it through Tailscale. |
+
+Subnet routes and exit node are optional: without them you still reach the NAS itself, for example
+with SSH or shared folders on its `100.x.y.z` address.
+
+## The page
+
 ![Settings tab: state, subnet routes and devices](docs/settings.png)
 
+**Settings** shows the state and the other devices of your tailnet. The buttons:
+
+| Button | What it does |
+|---|---|
+| **Start service** / **Stop service** | Runs or stops the Tailscale program. Stopped stays stopped after a reboot. |
+| **Connect** | Joins the NAS to your tailnet. The first time it shows the address to sign in. |
+| **Disconnect** | Leaves the tailnet for a while, the NAS stays signed in. |
+| **Log out** | Forgets your account: you have to sign in again. |
+
+Careful: if you reach the NAS through Tailscale, **Disconnect**, **Log out** and **Stop service**
+cut your own connection.
+
+**Information** shows the version of Tailscale and the state of each device, and **Log** the messages
+of the program, to find out why something fails.
+
 ![Information tab](docs/information.png)
+
+**Maintenance**: **Update** gets the newest version of this extension, **Update Tailscale** the
+newest Tailscale program, **Refresh** asks again whether there is a newer version and **Uninstall**
+removes it.
 
 ![Maintenance tab: updates and uninstall](docs/maintenance.png)
 
