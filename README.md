@@ -1,10 +1,11 @@
+[![release](https://img.shields.io/github/v/release/rucko24/xigmanas-tailscale-extension)](https://github.com/rucko24/xigmanas-tailscale-extension/releases/latest)
 [![ci](https://github.com/rucko24/xigmanas-tailscale-extension/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rucko24/xigmanas-tailscale-extension/actions/workflows/ci.yml)
 
 ---
 
 # Tailscale extension for XigmaNAS
 
-First version, tried on XigmaNAS 15.2.
+Version 1.0.0, tried on XigmaNAS 15.2.
 
 ## Requirements
 
