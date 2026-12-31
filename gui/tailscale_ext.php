@@ -307,6 +307,11 @@ include 'fbegin.inc';
 <?php endforeach;?>
 		</tbody>
 	</table>
+<div id="remarks">
+	<div id="remark_note"><strong class="red">Note:</strong></div>
+	<div>For general information visit the following link(s):</div>
+	<div id="enumeration"><ul><li><a href="https://github.com/rucko24/xigmanas-tailscale-extension" target="_blank" rel="noopener noreferrer">Tailscale extension on GitHub: source code, releases and problems.</a></li></ul></div>
+</div>
 </div>
 	<div id="submit">
 		<span data-live="actions">
