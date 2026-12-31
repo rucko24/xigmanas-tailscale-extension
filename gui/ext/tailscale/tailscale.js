@@ -1,6 +1,72 @@
 // tabs without loading the page again, the back to top button and the maintenance buttons
+// an address as a number, null when it is none
+function tailscaleAddress(address) {
+	if(/^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$/.test(address)) {
+		return { version: 4, value: address.split('.').reduce(function(sum,part) { return sum * 256n + BigInt(part); },0n) };
+	}
+	if(!/^[0-9a-f:.]*:[0-9a-f:.]*$/i.test(address)) {
+		return null;
+	}
+	var full;
+	try {
+		// the browser knows the ways to write IPv6, it gives the short one back
+		full = new URL('http://[' + address + ']/').hostname.slice(1,-1);
+	} catch(error) {
+		return null;
+	}
+	var halves = full.split('::').map(function(half) { return half === '' ? [] : half.split(':'); });
+	var words = halves.length === 1 ? halves[0] : halves[0].concat(Array(8 - halves[0].length - halves[1].length).fill('0'),halves[1]);
+	return { version: 6, value: words.reduce(function(sum,word) { return sum * 65536n + BigInt('0x' + word); },0n) };
+}
+
+// what the field "Subnet routes" holds, the same rules as tailscale_routes() on the server
+function tailscaleRoutes(text) {
+	var parts = text.split(/[\s,]+/).filter(Boolean), versions = [];
+	for(var i = 0; i < parts.length; i++) {
+		var pieces = parts[i].split('/');
+		var address = pieces.length === 2 && /^\d+$/.test(pieces[1]) ? tailscaleAddress(pieces[0]) : null;
+		var size = address && address.version === 4 ? 32 : 128, bits = address ? Number(pieces[1]) : 0;
+		if(!address || bits < 1 || bits > size) {
+			return { wrong: parts[i] };
+		}
+		var rest = address.value % (1n << BigInt(size - bits));
+		if(rest !== 0n) {
+			// the address of a machine, not of a network: tell which one was meant
+			var network = address.value - rest, meant = '';
+			if(address.version === 4) {
+				meant = [24n,16n,8n,0n].map(function(shift) { return (network >> shift) % 256n; }).join('.') + '/' + bits;
+			}
+			return { wrong: parts[i], meant: meant };
+		}
+		versions.push(address.version);
+	}
+	return { count: parts.length, versions: versions };
+}
+
 $(function() {
 	var texts = window.tailscaleTexts;
+
+	// tells while typing whether the subnets are right, as Diagnostics > Ping does with its target
+	var field = $('#routes');
+	var hint = $('<span id="routes_hint" aria-live="polite" style="margin-left: 0.6em; font-weight: bold;"></span>').insertAfter('#save_routes');
+	var check = function(done) {
+		var found = tailscaleRoutes(field.val()), message = '', ok = false;
+		if(found.wrong !== undefined) {
+			// not while the last one is still being written
+			if(done || /[\s,]/.test(field.val().slice(field.val().lastIndexOf(found.wrong) + found.wrong.length))) {
+				message = found.meant ? texts.meant.replace('%s',found.wrong).replace('%s',found.meant) : texts.invalid.replace('%s',found.wrong);
+			}
+		} else if(found.count > 0) {
+			message = found.count === 1 ? 'IPv' + found.versions[0] : texts.subnets.replace('%s',found.count);
+			ok = true;
+		}
+		hint.empty().css('color',ok ? '#2e7d32' : '#c62828');
+		if(message !== '') {
+			hint.append($('<img alt="" style="vertical-align: middle; margin-right: 0.3em;">').attr('src',ok ? texts.iconOk : texts.iconError),document.createTextNode(message));
+		}
+	};
+	field.on('input',function() { check(false); }).on('change blur',function() { check(true); });
+	check(true);
 
 	// back to the first line of Information and Log, as in the Bastille extension
 	var backToTop = $('<button type="button" id="back-to-top"><svg class="back-to-top-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>')

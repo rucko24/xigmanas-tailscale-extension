@@ -50,7 +50,7 @@ To reach it, use the NAS as a subnet router.
 ## Subnet router
 
 1. In Extensions > Tailscale, write your LAN in **Subnet routes**, for example `192.168.1.0/24`, and
-   press **Save routes**.
+   press **Save routes**. The field tells while you type whether the subnet is right.
 2. In the [admin console](https://login.tailscale.com/admin/machines) of Tailscale, open **Edit route
    settings** of the NAS and approve it.
 3. From your other devices, use the usual addresses of the LAN. On Linux also run

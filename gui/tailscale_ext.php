@@ -118,6 +118,11 @@ $lan_network = $lan_if === '' ? null : tailscale_network((string)get_ipaddr($lan
 $version = trim((string)@file_get_contents($folder . '/version'));
 $h = fn(string $text) : string => htmlspecialchars($text,ENT_QUOTES);
 $texts = [
+	'invalid' => '%s is not a valid subnet',
+	'meant' => '%s is not a subnet, did you mean %s?',
+	'subnets' => '%s subnets',
+	'iconOk' => $g_img['ena'],
+	'iconError' => $g_img['dis'],
 	'checking' => 'Checking...',
 	'unknown' => '%s, could not ask GitHub for the newest one',
 	'current' => '%s, up to date',
