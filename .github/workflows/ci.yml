@@ -1,9 +1,10 @@
-# Checks of every push and pull request.
+# Checks of every push and pull request, and of a tag before its release is drafted (release.yml).
 name: ci
 on:
   push:
     branches: ['**']
   pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -19,6 +20,9 @@ jobs:
         run: |
           git ls-files '*.php' '*.inc' | while read -r file; do php -l "$file" > /dev/null; done
           sh -n tailscale-ext
+      - name: version has its line in CHANGELOG
+        run: |
+          grep -q "^$(cat version | sed 's/\./\\./g')\.\." CHANGELOG || { echo "::error::CHANGELOG has no line for $(cat version)"; exit 1; }
       - name: Tests
         working-directory: tests
         run: |
