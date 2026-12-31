@@ -80,7 +80,8 @@ $(function() {
 		.appendTo('body');
 	var box = function() { return $('.ts-box:visible'); };
 	var arrow = function() {
-		backToTop.toggleClass('visible',box().length > 0 && box().scrollTop() > 40);
+		// Settings overflows by little: there any scrolling shows it
+		backToTop.toggleClass('visible',box().length > 0 && box().scrollTop() > (box().is('pre') ? 40 : 0));
 	};
 	$('.ts-box').on('scroll',arrow);
 	backToTop.on('click',function() {
