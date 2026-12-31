@@ -65,7 +65,13 @@ $(function() {
 			hint.append($('<img alt="" style="vertical-align: middle; margin-right: 0.3em;">').attr('src',ok ? texts.iconOk : texts.iconError),document.createTextNode(message));
 		}
 	};
-	field.on('input',function() { check(false); }).on('change blur',function() { check(true); });
+	// what is half written is not wrong yet: the mistake shows after a moment without typing
+	var pause;
+	field.on('input',function() {
+		check(false);
+		clearTimeout(pause);
+		pause = setTimeout(function() { check(true); },700);
+	}).on('change blur',function() { check(true); });
 	check(true);
 
 	// back to the first line of Information and Log, as in the Bastille extension
