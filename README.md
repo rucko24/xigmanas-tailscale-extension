@@ -149,7 +149,9 @@ All three are buttons of the **Maintenance** tab. From a shell, in the folder of
 - Newer Tailscale package: `./tailscale-ext update`.
 - Uninstall: `./tailscale-ext remove`. The sign-in is kept in the `state` folder.
 
-Tests: `cd tests && composer install && composer test`
+Tests: `cd tests && composer install && composer test`. The tests of the page open it in Chrome without
+window, against a false XigmaNAS and a false tailscale: set `XIGMANAS_SRC` to the sources of XigmaNAS,
+without it they are skipped.
 
 ## License
 
