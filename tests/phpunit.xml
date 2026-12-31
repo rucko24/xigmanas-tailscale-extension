@@ -5,5 +5,8 @@
 		<testsuite name="unit">
 			<directory>unit</directory>
 		</testsuite>
+		<testsuite name="browser">
+			<directory>browser</directory>
+		</testsuite>
 	</testsuites>
 </phpunit>

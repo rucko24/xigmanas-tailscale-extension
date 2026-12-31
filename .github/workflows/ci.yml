@@ -12,6 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # the tests of the page take jQuery from the WebGUI
+      - uses: actions/checkout@v4
+        with:
+          repository: rucko24/xigmanas
+          path: xigmanas
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
@@ -28,7 +33,7 @@ jobs:
         working-directory: tests
         run: |
           composer install --no-interaction --no-progress
-          ./vendor/bin/pest --test-directory=. -c phpunit.xml
+          XIGMANAS_SRC="$GITHUB_WORKSPACE/xigmanas" ./vendor/bin/pest --test-directory=. -c phpunit.xml
   # tailscaled of the FreeBSD package started and stopped by the extension, in a virtual machine
   freebsd:
     runs-on: ubuntu-latest
