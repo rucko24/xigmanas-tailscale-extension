@@ -127,8 +127,8 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'):
 		endif;
 	elseif(isset($_POST['jail_on'])):
 //		only the address of a running jail is taken from the browser
-		if(in_array($field('jail_on'),array_column($jails(),'ip'),true)):
-			$try('routes ' . escapeshellarg(implode(',',array_unique([...$routes_saved(),$field('jail_on') . '/32']))));
+		if(in_array($field('jail_ip'),array_column($jails(),'ip'),true)):
+			$try('routes ' . escapeshellarg(implode(',',array_unique([...$routes_saved(),$field('jail_ip') . '/32']))));
 		else:
 			$input_errors[] = 'There is no running jail with that address.';
 		endif;
@@ -309,24 +309,42 @@ include 'fbegin.inc';
 				</span>
 			</td></tr>
 			<tr><td class="celltag">Jails</td><td class="celldata">
-				Reach one jail from your other devices, also away from home, without offering the whole LAN. The three steps, with a jail at 192.168.1.50 as the example:
+				<span data-live="jails">
+<?php
+$is_exposed = fn(array $jail) : bool => in_array($jail['ip'] . '/32',$saved_routes,true);
+$shown = array_filter($jail_list,$is_exposed);
+$offered = array_filter($jail_list,fn($jail) => !$is_exposed($jail));
+?>
+<?php if($offered !== []):?>
+				<select class="formfld" name="jail_ip" id="jail_ip" aria-label="Jail"<?=$daemon ? '' : ' disabled';?>>
+<?php foreach($offered as $jail):?>
+					<option value="<?=$h($jail['ip']);?>"><?=$h($jail['name'] . ' (' . $jail['ip'] . ')');?></option>
+<?php endforeach;?>
+				</select>
+				<button type="submit" class="formbtn" name="jail_on" value="1" style="margin-left: 0.6em;"<?=$daemon ? '' : ' disabled';?>>Expose</button>
+<?php else:?>
+				<?=$jail_list === [] ? 'No running jail has an address of its own. Start one, for example in Extensions &gt; Bastille, and press Refresh.' : 'All the running jails are exposed.';?>
+<?php endif;?>
+<?php if($shown !== []):?>
+				<table style="border-collapse: collapse; margin-top: 0.6em;">
+<?php foreach($shown as $jail):?>
+					<tr style="border-top: 1px solid #ccc; border-bottom: 1px solid #ccc;">
+						<td style="padding: 0.3em 1.2em 0.3em 0;"><b><?=$h($jail['name']);?></b></td>
+						<td style="padding: 0.3em 1.2em 0.3em 0;"><code><?=$h($jail['ip']);?></code></td>
+						<td style="padding: 0.3em 1.2em 0.3em 0;"><?=in_array($jail['ip'] . '/32',$status['approved'],true) ? 'exposed' : 'waiting for approval';?></td>
+						<td style="padding: 0.3em 0;"><button type="submit" class="formbtn" name="jail_off" value="<?=$h($jail['ip']);?>"<?=$daemon ? '' : ' disabled';?>>Remove</button></td>
+					</tr>
+<?php endforeach;?>
+				</table>
+<?php endif;?>
+				</span>
+				<br><br>Reach one jail from your other devices, also away from home, without offering the whole LAN. The three steps, with a jail at 192.168.1.50 as the example:
 				<ol style="margin: 0.4em 0;">
 					<li>Press <b>Expose</b> next to the jail. It must be running.</li>
 					<li>Open the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a>, on the row of <b><?=$h($status['name'] !== '' ? $status['name'] : 'this NAS');?></b> press <b>&#8943; &gt; Edit route settings</b>, tick <code>192.168.1.50/32</code> and save.</li>
 					<li>On the phone or computer, with Tailscale connected, open the jail as at home: its address and the port of its service, for example <code>http://192.168.1.50:8096</code>.</li>
 				</ol>
 				All the ports of the jail are reachable.
-<span data-live="jails">
-<?php foreach($jail_list as $jail):
-	$route = $jail['ip'] . '/32';
-	$exposed = in_array($route,$saved_routes,true);?>
-				<br><b><?=$h($jail['name']);?></b> <code><?=$h($jail['ip']);?></code> <?=!$exposed ? '' : (in_array($route,$status['approved'],true) ? 'exposed: open it at <code>' . $h($jail['ip']) . ':port</code>' : 'waiting for approval: tick <code>' . $h($route) . '</code> in the admin console');?>
-				<button type="submit" class="formbtn" name="<?=$exposed ? 'jail_off' : 'jail_on';?>" value="<?=$h($jail['ip']);?>" style="margin-left: 0.6em;"<?=$daemon ? '' : ' disabled';?>><?=$exposed ? 'Remove' : 'Expose';?></button>
-<?php endforeach;?>
-<?php if($jail_list === []):?>
-				<br>No running jail has an address of its own. Start one, for example in Extensions &gt; Bastille, and press Refresh.
-<?php endif;?>
-				</span>
 			</td></tr>
 			<?php html_separator();?>
 		</tbody>

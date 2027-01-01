@@ -115,7 +115,7 @@ The other devices of the LAN see these connections as coming from the NAS.
 
 ## Expose a jail
 
-**Settings > Jails** lists the running jails with an address of their own. **Expose** adds that one address
+**Settings > Jails** offers the running jails with an address of their own: choose one and **Expose** adds that one address
 (`/32`) to the subnet routes, so your other devices reach the jail without reaching the rest of the LAN.
 Approve it in the admin console, as any route. All the ports of the jail are reachable. A stopped jail is not
 listed; its route stays in **Subnet routes**, where it can be removed.
