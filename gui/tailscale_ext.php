@@ -87,6 +87,11 @@ $try = function(string $arguments) use ($run,&$input_errors) : void {
 	$input_errors[] = implode(' ',$output);
 };
 
+// the jails which may be exposed, and the routes saved now
+$jails = fn() : array => tailscale_jails((string)shell_exec('/usr/sbin/jls jid name ip4.addr 2>/dev/null'),
+	fn(int $jid) : string => (string)shell_exec('/sbin/ifconfig -j ' . $jid . ' -a inet 2>/dev/null'),[$lan_address]);
+$routes_saved = fn() : array => preg_split('/,/',trim((string)@file_get_contents($folder . '/state/routes')),-1,PREG_SPLIT_NO_EMPTY);
+
 // a ping to a device of the list, the answer goes into its row
 if($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ping'])):
 	header('Content-Type: application/json');
@@ -120,6 +125,15 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'):
 		else:
 			$try('routes ' . escapeshellarg(implode(',',$routes)));
 		endif;
+	elseif(isset($_POST['jail_on'])):
+//		only the address of a running jail is taken from the browser
+		if(in_array($field('jail_on'),array_column($jails(),'ip'),true)):
+			$try('routes ' . escapeshellarg(implode(',',array_unique([...$routes_saved(),$field('jail_on') . '/32']))));
+		else:
+			$input_errors[] = 'There is no running jail with that address.';
+		endif;
+	elseif(isset($_POST['jail_off'])):
+		$try('routes ' . escapeshellarg(implode(',',array_diff($routes_saved(),[$field('jail_off') . '/32']))));
 	elseif($action === 'name'):
 		if(tailscale_name_ok($field('hostname'))):
 			$try('name ' . escapeshellarg($field('hostname')));
@@ -158,8 +172,9 @@ if(isset($_GET['refresh'])):
 	exit;
 endif;
 
-$saved = trim((string)@file_get_contents($folder . '/state/routes'));
-$saved_routes = $saved === '' ? [] : explode(',',$saved);
+$saved_routes = $routes_saved();
+$saved = implode(',',$saved_routes);
+$jail_list = $jails();
 // the address in use, the settings only say "dhcp" when it is given by the router
 $name_saved = trim((string)@file_get_contents($folder . '/state/hostname'));
 $taildrop = trim((string)@file_get_contents($folder . '/state/taildrop'));
@@ -291,6 +306,20 @@ include 'fbegin.inc';
 <?php foreach($saved_routes as $route):?>
 				<br><code><?=$h($route);?></code> <?=in_array($route,$status['approved'],true) ? 'approved' : ($status['state'] === 'Running' ? 'waiting for approval' : 'saved');?>
 <?php endforeach;?>
+				</span>
+			</td></tr>
+			<tr><td class="celltag">Jails</td><td class="celldata">
+				Reach one jail from your other devices, at its own address, without offering the whole LAN. Approve it in the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a> (Edit route settings). All the ports of the jail are reachable.
+<span data-live="jails">
+<?php foreach($jail_list as $jail):
+	$route = $jail['ip'] . '/32';
+	$exposed = in_array($route,$saved_routes,true);?>
+				<br><b><?=$h($jail['name']);?></b> <code><?=$h($jail['ip']);?></code> <?=!$exposed ? '' : (in_array($route,$status['approved'],true) ? 'exposed' : 'waiting for approval');?>
+				<button type="submit" class="formbtn" name="<?=$exposed ? 'jail_off' : 'jail_on';?>" value="<?=$h($jail['ip']);?>" style="margin-left: 0.6em;"<?=$daemon ? '' : ' disabled';?>><?=$exposed ? 'Remove' : 'Expose';?></button>
+<?php endforeach;?>
+<?php if($jail_list === []):?>
+				<br>No running jail has an address of its own.
+<?php endif;?>
 				</span>
 			</td></tr>
 			<?php html_separator();?>

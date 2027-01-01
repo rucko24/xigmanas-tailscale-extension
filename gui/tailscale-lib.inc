@@ -115,3 +115,29 @@ function tailscale_ping_result(string $output) : array {
 	[,$relay,$time] = end($matches);
 	return ['ok' => true,'text' => ($relay === '' ? 'direct' : 'through relay ' . $relay) . ', ' . $time];
 }
+
+// the running jails with an IPv4 address of their own, one row per address, from "jls jid name ip4.addr".
+// A VNET jail has none there, $inside gives the "ifconfig" of it. The loopback and the addresses of the
+// NAS are left out: a route to those would expose the NAS itself
+function tailscale_jails(string $jls,callable $inside,array $nas) : array {
+	$jails = [];
+	foreach(preg_split('/\R/',trim($jls),-1,PREG_SPLIT_NO_EMPTY) as $line):
+		$fields = preg_split('/\s+/',trim($line));
+		if(count($fields) !== 3 || !ctype_digit($fields[0])):
+			continue;
+		endif;
+		[$jid,$name,$addresses] = $fields;
+		if($addresses === '-'):
+			preg_match_all('/^\s*inet (\S+)/m',(string)$inside((int)$jid),$found);
+			$addresses = implode(',',$found[1]);
+		endif;
+		foreach(explode(',',$addresses) as $address):
+			if(filter_var($address,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4) === false || str_starts_with($address,'127.') || $address === '0.0.0.0' || in_array($address,$nas,true)):
+				continue;
+			endif;
+			$jails[] = ['name' => $name,'ip' => $address];
+		endforeach;
+	endforeach;
+	usort($jails,fn($a,$b) => strnatcasecmp($a['name'],$b['name']));
+	return $jails;
+}

@@ -113,6 +113,13 @@ To reach it, use the NAS as a subnet router.
 
 The other devices of the LAN see these connections as coming from the NAS.
 
+## Expose a jail
+
+**Settings > Jails** lists the running jails with an address of their own. **Expose** adds that one address
+(`/32`) to the subnet routes, so your other devices reach the jail without reaching the rest of the LAN.
+Approve it in the admin console, as any route. All the ports of the jail are reachable. A stopped jail is not
+listed; its route stays in **Subnet routes**, where it can be removed.
+
 ## Exit node
 
 To browse from outside through the connection of the NAS: press **Offer as exit node**, approve it
