@@ -309,16 +309,22 @@ include 'fbegin.inc';
 				</span>
 			</td></tr>
 			<tr><td class="celltag">Jails</td><td class="celldata">
-				Reach one jail from your other devices, at its own address, without offering the whole LAN. Approve it in the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a> (Edit route settings). All the ports of the jail are reachable.
+				Reach one jail from your other devices, also away from home, without offering the whole LAN. The three steps, with a jail at 192.168.1.50 as the example:
+				<ol style="margin: 0.4em 0;">
+					<li>Press <b>Expose</b> next to the jail. It must be running.</li>
+					<li>Open the <a href="https://login.tailscale.com/admin/machines" target="_blank" rel="noopener noreferrer">admin console</a>, on the row of <b><?=$h($status['name'] !== '' ? $status['name'] : 'this NAS');?></b> press <b>&#8943; &gt; Edit route settings</b>, tick <code>192.168.1.50/32</code> and save.</li>
+					<li>On the phone or computer, with Tailscale connected, open the jail as at home: its address and the port of its service, for example <code>http://192.168.1.50:8096</code>.</li>
+				</ol>
+				All the ports of the jail are reachable.
 <span data-live="jails">
 <?php foreach($jail_list as $jail):
 	$route = $jail['ip'] . '/32';
 	$exposed = in_array($route,$saved_routes,true);?>
-				<br><b><?=$h($jail['name']);?></b> <code><?=$h($jail['ip']);?></code> <?=!$exposed ? '' : (in_array($route,$status['approved'],true) ? 'exposed' : 'waiting for approval');?>
+				<br><b><?=$h($jail['name']);?></b> <code><?=$h($jail['ip']);?></code> <?=!$exposed ? '' : (in_array($route,$status['approved'],true) ? 'exposed: open it at <code>' . $h($jail['ip']) . ':port</code>' : 'waiting for approval: tick <code>' . $h($route) . '</code> in the admin console');?>
 				<button type="submit" class="formbtn" name="<?=$exposed ? 'jail_off' : 'jail_on';?>" value="<?=$h($jail['ip']);?>" style="margin-left: 0.6em;"<?=$daemon ? '' : ' disabled';?>><?=$exposed ? 'Remove' : 'Expose';?></button>
 <?php endforeach;?>
 <?php if($jail_list === []):?>
-				<br>No running jail has an address of its own.
+				<br>No running jail has an address of its own. Start one, for example in Extensions &gt; Bastille, and press Refresh.
 <?php endif;?>
 				</span>
 			</td></tr>
@@ -340,11 +346,6 @@ include 'fbegin.inc';
 <?php endforeach;?>
 		</tbody>
 	</table>
-<div id="remarks">
-	<div id="remark_note"><strong class="red">Note:</strong></div>
-	<div>For general information visit the following link(s):</div>
-	<div id="enumeration"><ul><li><a href="https://github.com/rucko24/xigmanas-tailscale-extension" target="_blank" rel="noopener noreferrer">Tailscale extension on GitHub: source code, releases and problems.</a></li></ul></div>
-</div>
 </div>
 	<div id="submit">
 		<span data-live="actions">
@@ -408,6 +409,11 @@ include 'fbegin.inc';
 			</td></tr>
 		</tbody>
 	</table>
+<div id="remarks">
+	<div id="remark_note"><strong class="red">Note:</strong></div>
+	<div>For general information visit the following link(s):</div>
+	<div id="enumeration"><ul><li><a href="https://github.com/rucko24/xigmanas-tailscale-extension" target="_blank" rel="noopener noreferrer">Tailscale extension on GitHub: source code, releases and problems.</a></li></ul></div>
+</div>
 	<div id="submit">
 		<button type="submit" class="formbtn" data-ts-action="upgrade">Update</button>
 		<button type="submit" class="formbtn" data-ts-action="package">Update Tailscale</button>
