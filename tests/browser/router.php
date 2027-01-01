@@ -17,6 +17,13 @@ elseif($path === '/switch'):
 	copy($folder . '/second.json',$folder . '/status.json');
 elseif($path === '/tailscale_ext.php'):
 	set_include_path(__DIR__ . '/stubs');
+	if(function_exists('pcov\start')):
+		\pcov\start();
+		register_shutdown_function(function() use ($folder) {
+			\pcov\stop();
+			file_put_contents($folder . '/coverage-' . bin2hex(random_bytes(6)),serialize(\pcov\collect()));
+		});
+	endif;
 	require $folder . '/gui/tailscale_ext.php';
 else:
 	http_response_code(404);

@@ -42,6 +42,23 @@ function falseExtension(string $folder) : void {
 	chmod("$folder/dist/usr/local/bin/tailscale",0700);
 }
 
+// the page runs in the server, what it covered there is added to the report of this run
+function pageCoverage(string $folder) : void {
+	if(!\PHPUnit\Runner\CodeCoverage::instance()->isActive()):
+		return;
+	endif;
+	$root = dirname(__DIR__,2);
+	$copy = realpath($folder);
+	foreach(glob("$folder/coverage-*") as $file):
+		$covered = [];
+		foreach(unserialize(file_get_contents($file),['allowed_classes' => false]) as $source => $lines):
+			$covered[str_replace("$copy/gui/","$root/gui/",$source)] = $lines;
+		endforeach;
+		\PHPUnit\Runner\CodeCoverage::instance()->codeCoverage()->append(
+			\SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData::fromLineCoverage($covered),'the page in a browser');
+	endforeach;
+}
+
 // opens the page, lets the scenario use it and gives back what it saw
 function usePage(array $cases) : array {
 	$folder = sys_get_temp_dir() . '/ts-page-' . bin2hex(random_bytes(6));
@@ -50,7 +67,12 @@ function usePage(array $cases) : array {
 	$socket = stream_socket_server('tcp://127.0.0.1:0');
 	$port = (int)substr(strrchr(stream_socket_get_name($socket,false),':'),1);
 	fclose($socket);
-	$server = proc_open([PHP_BINARY,'-d','auto_prepend_file=','-S',"127.0.0.1:$port",__DIR__ . '/router.php'],
+//	PCOV_SO is set when PCOV is not installed and has to be loaded by hand
+	$pcov = extension_loaded('pcov') ? ['-d','pcov.enabled=1','-d',"pcov.directory=$folder"] : [];
+	if($pcov && getenv('PCOV_SO')):
+		array_push($pcov,'-d','extension=' . getenv('PCOV_SO'));
+	endif;
+	$server = proc_open([PHP_BINARY,'-d','auto_prepend_file=',...$pcov,'-S',"127.0.0.1:$port",__DIR__ . '/router.php'],
 		[1 => ['file',"$folder/server.log",'w'],2 => ['file',"$folder/server.log",'a']],$pipes,null,
 		['TS_PAGE' => $folder,'XIGMANAS_SRC' => getenv('XIGMANAS_SRC'),'PATH' => getenv('PATH')]);
 	usleep(700000);
@@ -61,6 +83,7 @@ function usePage(array $cases) : array {
 	} finally {
 		proc_terminate($server);
 		proc_close($server);
+		pageCoverage($folder);
 		exec('rm -rf ' . escapeshellarg($folder));
 	}
 	preg_match('#<pre id="seen">([^<]*)</pre>#',$dom,$found);
