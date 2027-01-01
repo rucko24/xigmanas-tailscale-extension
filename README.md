@@ -149,6 +149,12 @@ the public list of certificates: choose a name you do not mind showing.
 
 A file with the name of one which is there gets a number, nothing is overwritten.
 
+## Send files with Taildrop
+
+**Settings > Send a file**: choose a file of the NAS (under `/mnt`), one of your online devices and press
+**Send**. The file goes through Tailscale, no shared folder or open port is needed. One file at a time; a big
+one goes on also when the page is closed.
+
 ## Update and remove
 
 All three are buttons of the **Maintenance** tab. From a shell, in the folder of the extension:

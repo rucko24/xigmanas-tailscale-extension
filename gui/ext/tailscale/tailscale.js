@@ -153,9 +153,9 @@ $(function() {
 		}
 	});
 
-	// the folder chooser of XigmaNAS, it writes what is chosen into window.ifield
-	$('#browse_taildrop').on('click',function() {
-		var field = document.getElementById('taildrop');
+	// the chooser of XigmaNAS for folders and files, it writes what is chosen into window.ifield
+	$('#browse_taildrop,#browse_send').on('click',function() {
+		var field = document.getElementById(this.id === 'browse_send' ? 'send_file' : 'taildrop');
 		window.ifield = field;
 		var chooser = window.open('filechooser_popup.php?p=' + encodeURIComponent(field.value || '/mnt') + '&sd=/mnt','filechooser','scrollbars=yes,toolbar=no,menubar=no,statusbar=no,width=550,height=300');
 		if(chooser) {
@@ -209,7 +209,7 @@ $(function() {
 				cell.find('[data-ping="' + old.ip + '"]').prop('disabled',old.busy).next('span').replaceWith(old.answer);
 			});
 		});
-		$('#hostname,#taildrop,#browse_taildrop,#save_name,#save_taildrop,#routes,#save_routes').each(function() {
+		$('#hostname,#taildrop,#browse_taildrop,#send_file,#browse_send,#save_name,#save_taildrop,#routes,#save_routes').each(function() {
 			this.disabled = page.getElementById(this.id).disabled;
 		});
 	};

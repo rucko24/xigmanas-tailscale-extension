@@ -11,6 +11,8 @@ $script = $folder . '/tailscale-ext';
 $cli = $folder . '/dist/usr/local/bin/tailscale';
 // the folder where "tailscale-ext upgrade" tells how far it is
 $upgrade = '/var/run/tailscale-ext-upgrade';
+// what "tailscale-ext send" tells and the program while it sends
+$sending = fn() : bool => mwexec('pgrep -F /var/run/tailscale-ext-send.pid') === 0;
 $labels = ['start' => 'Start service','stop' => 'Stop service','up' => 'Connect','down' => 'Disconnect','logout' => 'Log out'];
 $run = fn(string $arguments) : string => '/bin/sh ' . escapeshellarg($script) . ' ' . $arguments;
 $input_errors = [];
@@ -125,6 +127,25 @@ if($_SERVER['REQUEST_METHOD'] === 'POST'):
 		else:
 			$try('routes ' . escapeshellarg(implode(',',$routes)));
 		endif;
+	elseif($action === 'send'):
+//		only an online device of the list and a file of a disk are taken from the browser
+		$online = array_filter(tailscale_status((string)shell_exec(escapeshellarg($cli) . ' status --json 2>/dev/null'))['peers'],fn($peer) => $peer['online']);
+		$device = $field('send_to');
+		$file = realpath($field('send_file'));
+		if(!in_array($device,array_map(fn($peer) => $peer['ips'][0] ?? '',$online),true)):
+			$input_errors[] = 'Choose a device which is online.';
+		elseif($file === false || !is_file($file) || !str_starts_with($file,'/mnt/')):
+			$input_errors[] = 'Choose a file under /mnt.';
+		elseif($sending()):
+			$input_errors[] = 'A file is still being sent, wait for it.';
+		else:
+//			a big file takes long: it goes on by itself, the page shows how it went
+			@unlink('/var/run/tailscale-ext-send');
+			exec(sprintf('/usr/sbin/daemon -f /bin/sh -c %s < /dev/null > /dev/null 2>&1',escapeshellarg($run('send ' . escapeshellarg($device) . ' ' . escapeshellarg($file)))));
+			sleep(1);
+			header('Location: tailscale_ext.php');
+			exit;
+		endif;
 	elseif(isset($_POST['jail_on'])):
 //		only the address of a running jail is taken from the browser
 		if(in_array($field('jail_ip'),array_column($jails(),'ip'),true)):
@@ -175,6 +196,7 @@ endif;
 $saved_routes = $routes_saved();
 $saved = implode(',',$saved_routes);
 $jail_list = $jails();
+$sent = tailscale_send((string)@file_get_contents('/var/run/tailscale-ext-send'),$sending());
 // the address in use, the settings only say "dhcp" when it is given by the router
 $name_saved = trim((string)@file_get_contents($folder . '/state/hostname'));
 $taildrop = trim((string)@file_get_contents($folder . '/state/taildrop'));
@@ -284,6 +306,36 @@ include 'fbegin.inc';
 				<input type="button" class="formbtn" id="browse_taildrop" value="..." title="Choose a folder"<?=$daemon ? '' : ' disabled';?>>
 				<button type="submit" class="formbtn" name="action" value="taildrop" id="save_taildrop"<?=$daemon ? '' : ' disabled';?>>Save folder</button>
 				<br>Folder where the files you send to the NAS with Taildrop are stored. It has to exist, under /mnt. Empty turns it off.
+			</td></tr>
+			<tr><td class="celltag">Send a file</td><td class="celldata">
+				<input type="text" class="formfld" name="send_file" id="send_file" size="50" data-button="send_button" value="<?=$h(is_string($_POST['send_file'] ?? null) ? $_POST['send_file'] : '');?>" placeholder="/mnt/pool/photos/holidays.zip"<?=$daemon ? '' : ' disabled';?>>
+				<input type="button" class="formbtn" id="browse_send" value="..." title="Choose a file"<?=$daemon ? '' : ' disabled';?>>
+				<br>
+				<span data-live="targets">
+<?php $targets = array_filter($status['peers'],fn($peer) => $peer['online'] && isset($peer['ips'][0]));?>
+<?php if($targets !== []):?>
+					to <select class="formfld" name="send_to" id="send_to" aria-label="Device">
+<?php foreach($targets as $peer):?>
+						<option value="<?=$h($peer['ips'][0]);?>"><?=$h($peer['name']);?></option>
+<?php endforeach;?>
+					</select>
+					<button type="submit" class="formbtn" name="action" value="send" id="send_button" style="margin-left: 0.6em;">Send</button>
+<?php else:?>
+					No other device is online.
+<?php endif;?>
+				</span>
+				<span data-live="sent">
+<?php if($sent !== null):
+	$names = array_column(array_map(fn($peer) => ['ip' => $peer['ips'][0] ?? '','name' => $peer['name']],$status['peers']),'name','ip');
+	$to = $names[$sent['ip']] ?? $sent['ip'];?>
+					<br><b><?=$h(match($sent['result']) {
+						'sending' => sprintf('Sending %s to %s...',$sent['file'],$to),
+						'done' => sprintf('%s was sent to %s.',$sent['file'],$to),
+						default => sprintf('%s could not be sent to %s: %s',$sent['file'],$to,$sent['error'])
+					});?></b>
+<?php endif;?>
+				</span>
+				<br>Sends a file of the NAS to one of your devices with Taildrop, wherever it is. A phone shows it as a notification.
 			</td></tr>
 			<?php html_separator();?>
 		</tbody>

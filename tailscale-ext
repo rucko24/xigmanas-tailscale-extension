@@ -4,7 +4,7 @@
 # in the folder of this script, /usr/local is rebuilt by "start" (embedded systems).
 #
 # tailscale-ext install | start | stop | boot | up | down | logout | routes <list> |
-#               exit-node on|off | name <name> | serve on <url>|off | taildrop <folder>|off | update | version | package-version | upgrade | refresh | remove [--delete-folder]
+#               exit-node on|off | name <name> | serve on <url>|off | taildrop <folder>|off | send <ip> <file> | update | version | package-version | upgrade | refresh | remove [--delete-folder]
 
 DIR=$(cd "$(dirname "$(realpath "$0")")" && pwd)
 ROOT=${TS_ROOT:-}
@@ -23,6 +23,9 @@ NAME=${STATE}/hostname
 # the folder where the files sent with Taildrop go, and the program which waits for them
 TAILDROP=${STATE}/taildrop
 DROPPID=${RUN}/tailscale-ext-drop.pid
+# the last file sent from the NAS, and the program while it sends: one at a time
+SEND=${RUN}/tailscale-ext-send
+SENDPID=${RUN}/tailscale-ext-send.pid
 API="https://api.github.com/repos/rucko24/xigmanas-tailscale-extension/releases/latest"
 # the archive of a tag, served by another host than the package of a release
 SOURCE="https://github.com/rucko24/xigmanas-tailscale-extension/archive/refs/tags"
@@ -170,6 +173,25 @@ set_taildrop() {
 	stop_drop
 	printf '%s' "${_folder}" > "${TAILDROP}"
 	start_drop
+}
+
+# Sends a file of a disk to another device with Taildrop: "send <its IPv4> <file>". ${SEND} tells
+# the page how it went, one line each: sending|done|error, the device, the file, the error
+send_file() {
+	case "$1" in ''|*[!0-9.]*) die "no device $1" ;; esac
+	_file=$(realpath "$2" 2>/dev/null)
+	[ -n "${_file}" ] && [ -f "${_file}" ] || die "there is no file $2"
+	case "${_file}" in "$(realpath "${ROOT:-/}")"/mnt/?*|/mnt/?*) ;; *) die "choose a file under /mnt" ;; esac
+	is_running || die "the service is stopped"
+	[ -f "${SENDPID}" ] && pgrep -F "${SENDPID}" >/dev/null 2>&1 && die "another file is still being sent"
+	echo $$ > "${SENDPID}"
+	printf 'sending\n%s\n%s\n' "$1" "${_file}" > "${SEND}"
+	if _answer=$(cli file cp "${_file}" "$1:" 2>&1); then
+		printf 'done\n%s\n%s\n' "$1" "${_file}" > "${SEND}"
+	else
+		printf 'error\n%s\n%s\n%s\n' "$1" "${_file}" "$(echo "${_answer}" | tail -n 1)" > "${SEND}"
+	fi
+	rm -f "${SENDPID}"
 }
 
 # the last release on GitHub: VERSION URL SIZE
@@ -359,9 +381,10 @@ case "$1" in
 	name) set_name "$2" ;;
 	serve) set_serve "$2" "$3" ;;
 	taildrop) set_taildrop "$2" ;;
+	send) send_file "$2" "$3" ;;
 	version) version ;;
 	package-version) package_version ;;
 	upgrade) upgrade ;;
 	refresh) link_files; settings add ;;
-	*) die "usage: tailscale-ext install|start|stop|boot|up|down|logout|routes|exit-node|name|serve|taildrop|update|version|package-version|upgrade|refresh|remove" ;;
+	*) die "usage: tailscale-ext install|start|stop|boot|up|down|logout|routes|exit-node|name|serve|taildrop|send|update|version|package-version|upgrade|refresh|remove" ;;
 esac

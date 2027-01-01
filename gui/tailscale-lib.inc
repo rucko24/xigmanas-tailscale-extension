@@ -141,3 +141,15 @@ function tailscale_jails(string $jls,callable $inside,array $nas) : array {
 	usort($jails,fn($a,$b) => strnatcasecmp($a['name'],$b['name']));
 	return $jails;
 }
+
+// what "tailscale-ext send" left behind, null when nothing was sent; $alive tells whether it still runs
+function tailscale_send(string $state,bool $alive) : ?array {
+	[$result,$ip,$file,$error] = array_pad(explode("\n",$state),4,'');
+	if(!in_array($result,['sending','done','error'],true)):
+		return null;
+	endif;
+	if($result === 'sending' && !$alive):
+		[$result,$error] = ['error','it was interrupted'];
+	endif;
+	return ['result' => $result,'ip' => $ip,'file' => basename($file),'error' => $error];
+}
