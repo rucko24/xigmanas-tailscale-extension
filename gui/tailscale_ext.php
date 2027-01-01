@@ -308,10 +308,9 @@ include 'fbegin.inc';
 				<br>Folder where the files you send to the NAS with Taildrop are stored. It has to exist, under /mnt. Empty turns it off.
 			</td></tr>
 			<tr><td class="celltag">Send a file</td><td class="celldata">
-				<input type="text" class="formfld" name="send_file" id="send_file" size="50" data-button="send_button" value="<?=$h(is_string($_POST['send_file'] ?? null) ? $_POST['send_file'] : '');?>" placeholder="/mnt/pool/photos/holidays.zip"<?=$daemon ? '' : ' disabled';?>>
+				<input type="text" class="formfld" name="send_file" id="send_file" size="40" data-button="send_button" value="<?=$h(is_string($_POST['send_file'] ?? null) ? $_POST['send_file'] : '');?>" placeholder="/mnt/pool/photos/holidays.zip"<?=$daemon ? '' : ' disabled';?>>
 				<input type="button" class="formbtn" id="browse_send" value="..." title="Choose a file"<?=$daemon ? '' : ' disabled';?>>
-				<br>
-				<span data-live="targets">
+				<span data-live="targets" style="margin-left: 0.6em;">
 <?php $targets = array_filter($status['peers'],fn($peer) => $peer['online'] && isset($peer['ips'][0]));?>
 <?php if($targets !== []):?>
 					to <select class="formfld" name="send_to" id="send_to" aria-label="Device">
