@@ -47,6 +47,51 @@ $(window).on('load',async function() {
 		seen.warning_without_certificates = text('[data-live="https"]').indexOf('Not available') === 0;
 		seen.buttons_without_certificates = $('[data-live="https_buttons"] button').map(function() { return $(this).text(); }).get();
 		seen.never_reloaded = window.neverReloaded === true;
+
+		// Enter in a field presses its own button
+		var saves = 0;
+		$('#save_routes').on('click',function(event) { event.preventDefault(); saves++; });
+		$('#routes').trigger($.Event('keydown',{ key: 'Enter' }));
+		seen.enter_saves = saves;
+
+		var chooser = {};
+		window.open = function() { return chooser; };
+		$('#browse_send')[0].click();
+		seen.chooser_writes_into = chooser.ifield ? chooser.ifield.id : '';
+
+		// a server which does not answer
+		window.fetch = function() { return Promise.reject(new Error('gone')); };
+		$('[data-ping]').first()[0].click();
+		await wait(200);
+		seen.ping_without_server = text($('[data-ping]').first().next('span'));
+		$('.ts-refresh').first()[0].click();
+		await wait(200);
+		seen.update_without_server = text('#refreshed');
+
+		// the maintenance buttons, with answers made up here: nothing is upgraded
+		var answers = { version: { used: '1.0.0',offered: '2.0.0' },package_version: { used: '-',offered: '-' },status: { state: 'current',log: 'Already up to date' } };
+		seen.asked = [];
+		window.fetch = function(url,options) {
+			var action = options && options.body ? options.body.get('maintenance') : null;
+			if(action) {
+				seen.asked.push(action);
+			}
+			var reply = action ? answers[action] || {} : { information: 'fresh information',log: 'fresh log' };
+			return Promise.resolve({ ok: true,json: function() { return Promise.resolve(reply); },text: function() { return Promise.resolve(document.documentElement.outerHTML); } });
+		};
+		window.confirm = function() { return false; };
+		tab('maintenance');
+		$('[data-ts-action="refresh"]')[0].click();
+		await wait(300);
+		seen.newer_version = text('#ts_version');
+		$('[data-ts-action="uninstall"]')[0].click();
+		$('[data-ts-action="upgrade"]')[0].click();
+		await wait(1500);
+		seen.progress = text('#ts_progress');
+
+		tab('information');
+		await wait(5500);
+		seen.information_by_itself = text('#ts_information');
 	} catch(error) {
 		seen.error = String(error.stack || error);
 	}
